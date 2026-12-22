@@ -33,17 +33,6 @@ const Journal = (() => {
                 : isGua(row.id) && (row.change === 0 || isGua(row.change)));
     }
 
-    function describe(row) {
-        if (isSix(row.mode)) {
-            const sign = LIUREN_DATA[row.id];
-            return { title: sign.name, quote: sign.judgment, text: sign.meaning };
-        }
-        const gua = GUA_DATA[row.id - 1];
-        const change = row.change ? ' 之 ' + GUA_DATA[row.change - 1].name : '';
-        const lot = row.mode === 'lot' ? '第' + row.id + '签 · ' : '';
-        return { title: lot + gua.name + change, quote: gua.judgement, text: getPlainText(gua) };
-    }
-
     function read() {
         if (!persistent) return;
         try {
@@ -89,7 +78,7 @@ const Journal = (() => {
         byId('btn-clear').textContent = '清空收藏';
         byId('journal-status').textContent = persistent ? '' : '本页无法正常使用本地存储。';
         entries.forEach((row, index) => {
-            const data = describe(row);
+            const data = Readings.saved(row);
             const detail = document.createElement('details');
             const title = item('summary', data.title);
             title.append(item('small', row.date + ' · ' + labels[row.mode]));
@@ -102,7 +91,14 @@ const Journal = (() => {
                 render();
                 (list.querySelector('summary') || byId('btn-close')).focus();
             });
-            detail.append(title, item('p', data.quote), item('p', data.text), remove);
+            detail.append(title);
+            // 旧版摘要也能还原卦象与焦点，打开时才建立较长的解读内容。
+            detail.addEventListener('toggle', () => {
+                if (!detail.open || detail.childElementCount > 1) return;
+                if (data.reading) Readings.appendGua(detail, data.reading);
+                else Readings.signDetail(detail, LIUREN_DATA[row.id]);
+                detail.append(remove);
+            });
             list.append(detail);
         });
     }
@@ -130,50 +126,71 @@ const Journal = (() => {
         });
     }
 
-    function download(mode, result) {
+    function drawCard(mode, result) {
         const row = summary(mode, result);
-        const { title, quote, text } = describe(row);
+        const data = Readings.saved(row);
         const canvas = document.createElement('canvas');
-        canvas.width = 900;
-        canvas.height = 1200;
         const ctx = canvas.getContext('2d');
-        const gradient = ctx.createLinearGradient(0, 0, 900, 1200);
-        gradient.addColorStop(0, '#23484a');
-        gradient.addColorStop(1, '#101c20');
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, 900, 1200);
-        ctx.strokeStyle = '#b79863';
-        ctx.strokeRect(30, 30, 840, 1140);
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#efcd91';
-        ctx.font = '36px serif';
-        ctx.fillText('天 问   /   ' + labels[mode], 450, 117);
-        ctx.font = '58px serif';
-        ctx.fillText(title, 450, 239, 750);
-        ctx.font = '28px sans-serif';
-        ctx.fillStyle = '#b6cfcb';
-        ctx.fillText(row.date, 450, 300);
-        ctx.font = '32px serif';
-        ctx.fillStyle = '#f3e9d5';
-        ctx.textAlign = 'left';
-        let y = 412;
-        for (const part of [quote, text]) {
+        const width = 900;
+        const margin = 72;
+        const maxWidth = width - 2 * margin;
+        const layout = [];
+        let y = 80;
+
+        // 先按实际字体测量全部段落，再设置画布高度，避免长签文被截断。
+        function write(text, size, color, align = 'left', serif = false) {
+            const font = size + 'px ' + (serif ? 'serif' : 'sans-serif');
+            const lineHeight = Math.ceil(size * 1.56);
+            ctx.font = font;
             let line = '';
-            for (const char of part) {
-                if (ctx.measureText(line + char).width > 698) {
-                    ctx.fillText(line, 101, y);
-                    y += 52;
-                    line = '';
+            function flush() {
+                if (line) {
+                    layout.push({font, text: line, y, color, align});
+                    y += lineHeight;
                 }
+                line = '';
+            }
+            for (const char of text) {
+                if (ctx.measureText(line + char).width > maxWidth) flush();
                 line += char;
             }
-            ctx.fillText(line, 101, y);
-            y += 94;
+            flush();
         }
-        ctx.textAlign = 'center';
-        ctx.font = '25px sans-serif';
-        ctx.fillStyle = '#bbcbc4';
-        ctx.fillText('仅供娱乐，请勿据此作出人生决策', 450, 1100);
+        const gold = '#efcd91';
+        write('天 问   /   ' + labels[mode], 32, gold, 'center', true);
+        y += 18;
+        write(data.title, 46, '#fff1d1', 'center', true);
+        write(row.date, 24, '#b6cfcb', 'center');
+        y += 30;
+        write(data.quote, 30, '#f3e9d5', 'left', true);
+        for (const [label, body] of Readings.exportSections(data)) {
+            y += 24;
+            write(label, 29, gold, 'left', true);
+            write(body, 27, '#e3eee6');
+        }
+        y += 45;
+        write('仅供娱乐，请勿据此作出人生决策', 23, '#bbcbc4', 'center');
+        canvas.height = y + 58;
+        canvas.width = width;
+        const gradient = ctx.createLinearGradient(0, 0, width, canvas.height);
+        gradient.addColorStop(0, '#203d40');
+        gradient.addColorStop(1, '#101c20');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, canvas.height);
+        ctx.strokeStyle = '#b79863';
+        ctx.strokeRect(25, 25, width - 50, canvas.height - 50);
+        ctx.textBaseline = 'top';
+        for (const line of layout) {
+            ctx.font = line.font;
+            ctx.fillStyle = line.color;
+            ctx.textAlign = line.align;
+            ctx.fillText(line.text, line.align === 'center' ? width / 2 : margin, line.y);
+        }
+        return {canvas, title: data.title};
+    }
+
+    function download(mode, result) {
+        const {canvas, title} = drawCard(mode, result);
         canvas.toBlob(blob => {
             if (!blob) {
                 byId('save-status').textContent = '图片生成失败，请重试。';

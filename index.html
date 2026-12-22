@@ -36,7 +36,7 @@
                 <button id="tab-daily" class="mode-tab">每日一卦</button>
                 <button id="tab-lot" class="mode-tab">灵签</button>
                 <button id="tab-meihua" class="mode-tab">梅花易数</button>
-                <button id="tab-birth" class="mode-tab">生辰起卦</button>
+                <button id="tab-birth" class="mode-tab">生辰八字</button>
                 <button id="tab-name" class="mode-tab">姓名起卦</button>
                 <button id="tab-jiaobei" class="mode-tab">掷筊问杯</button>
                 <button id="tab-liuren" class="mode-tab">小六壬</button>
@@ -97,8 +97,10 @@
                     <label class="birth-input-group">月<input id="birth-month" type="number" min="1" max="12" placeholder="1"></label>
                     <label class="birth-input-group">日<input id="birth-day" type="number" min="1" max="31" placeholder="1"></label>
                     <label class="birth-input-group">时<input id="birth-hour" type="number" min="0" max="23" placeholder="0–23"></label>
+                    <label class="birth-input-group">分<input type="number" id="birth-minute" min="0" max="59" placeholder="00"></label>
                 </div>
-                <button id="btn-birth-cast" class="btn-primary">生辰起卦</button>
+                <div id="birth-place" class="place"></div>
+                <button id="btn-birth-cast" class="btn-primary">生辰起卦 · 排命盘</button>
             </div>
 
             <!-- 铜钱操作区 -->
@@ -154,8 +156,10 @@
                             <label for="input-birth-hour">时</label>
                             <input type="number" id="input-birth-hour" min="0" max="23" placeholder="12">
                         </div>
+                        <label class="birth-input-group">分<input type="number" id="cross-minute" min="0" max="59" placeholder="00"></label>
                     </div>
-                    <button id="btn-cross-cast" class="btn-primary">交叉起卦</button>
+                    <div id="cross-place" class="place"></div>
+                    <button id="btn-cross-cast" class="btn-primary">交叉起卦 · 排命盘</button>
                 </div>
             </div>
 
@@ -235,7 +239,7 @@
         <footer>
             <span id="offline-status" role="status"></span>
             <span>仅供娱乐，请勿据此作出人生决策</span>
-            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.9.0 · 源码</a>
+            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.10.0 · 源码</a>
         </footer>
     </div>
     <dialog id="journal" aria-labelledby="journal-title">
@@ -243,11 +247,30 @@
             <h2 id="journal-title">藏卦簿</h2>
             <button id="btn-close" class="link-button">关闭</button>
         </div>
-        <p class="notice">只保存你主动收藏的日期、方式和卦签，不保存输入的姓名与生辰。最多留存 30 条，仅在本机可见。</p>
+        <p class="notice">只存日期、方式和卦签。解读可重看，姓名、生辰、地点与命盘不保存。最多留存 30 条，仅在本机可见。</p>
         <div id="journal-list"></div>
         <p id="journal-status" role="status"></p>
         <button id="btn-clear" class="link-button">清空收藏</button>
     </dialog>
+    <template id="place-template">
+        <div class="location-row">
+            <label>出生地<select data-field="city"><option value="">未指定 · 默认东八区</option></select></label>
+            <button type="button" class="btn-aux" data-field="locate">使用当前位置</button>
+        </div>
+        <div role="status" class="notice" data-field="status"></div>
+        <div class="location-row">
+            <label>出生时区<select data-field="zone"></select></label>
+            <label>经度（东正西负）<input data-field="longitude" type="number" step="any" min="-180" max="180" placeholder="可手填"></label>
+        </div>
+        <div class="clock-options">
+            <label><input type="checkbox" data-field="apparent"> 真太阳时（估算）</label>
+            <label><input type="checkbox" data-field="late"> 23 点换日柱</label>
+        </div>
+        <p class="notice">请选择出生地。若在出生地，可主动定位填入经度和设备时区。位置与命盘不写入收藏，也不放进图片。</p>
+    </template>
+    <script src="vendor/lunar-1.7.9/lunar.js"></script>
+    <script src="js/bazi.js"></script>
+    <script src="js/interpretation.js"></script>
     <script src="js/gua-data.js"></script>
     <script src="js/plain-data.js"></script>
     <script src="js/stroke-data.js"></script>

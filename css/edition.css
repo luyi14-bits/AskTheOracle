@@ -251,3 +251,99 @@ dialog::backdrop { background: #030d10c7; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* 命盘与解签 */
+.place { text-align: left; margin: 8px 0 18px; }
+.location-row, .clock-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 10px;
+    margin: 10px 0;
+}
+.location-row label { color: var(--color-text-dim); font-size: 14px; }
+.location-row :is(input, select) { margin-top: 6px; }
+#main-stage .location-row select { font-size: 14px; text-align: start; }
+.location-row .btn-aux { min-height: 46px; font-size: 14px; }
+.clock-options label { font-size: 14px; padding-block: 10px; cursor: pointer; }
+.place .notice { font-size: 13px; }
+#app :is(#birthday-controls,#birth-controls) .btn-primary {
+    width: min(100%, 290px);
+    font-size: 18px;
+    letter-spacing: .08em;
+}
+#app :is(#birthday-controls, #birth-controls) .birth-input-row {
+    display: grid;
+    grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+}
+#app :is(#birthday-controls, #birth-controls) input[type=number] { padding-inline: 2px; }
+#app:is([data-mode="birth"],[data-mode="name"]) #ritual:has(#gua-display:empty) { --size: 112px; }
+#app :is(input, select) { accent-color: var(--color-accent); }
+.chart {
+    margin-bottom: 24px;
+    padding: 0 0 18px;
+    border-bottom: var(--rule);
+}
+.chart h3, .chart h4, .reading-topics dt, .reading-extra strong, .focus-source,
+.related-quote, .name-eval-card h3, .cross-fate-card h3, #result .card-header { color: var(--color-accent); }
+.chart h3 { font: bold 23px var(--song); }
+.chart p, .chart h4, .reading-extra p, .related-quote, .number-note, .gua-focus p + p { margin: 8px 0; }
+.chart-clock, .chart .hidden-stems { color: #bed9d4; font-size: 14px; }
+.chart table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin: 17px 0;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+}
+.chart :is(th, td) { border: var(--rule); padding: 8px 2px; }
+.chart th { font-weight: normal; color: var(--color-text-dim); }
+.chart th:first-child { width: 15%; }
+.chart tr:nth-child(2) td { font: 600 22px var(--song); color: var(--color-accent); }
+.chart :is(td, th):nth-child(4) { background: #2b423d; }
+.chart .elements { font-weight: 600; color: #b9dace; }
+#app details > summary { cursor: pointer; color: var(--color-accent); padding: 12px 0; }
+#app .reading-extra, .chart details { margin: 10px 0 14px; border-top: var(--rule); }
+#app .reading-extra[open] > summary, .chart details[open] > summary { font-weight: 600; }
+#app .reading-extra .yao-line-item, #app .other-line { padding: 12px 10px; border-bottom: var(--rule); }
+#app .reading-extra .changing { color: var(--color-text); }
+#app .reading-topics { display: block; font-size: 1rem; margin: 18px 0 23px; }
+.reading-topics dt { font-weight: 600; letter-spacing: .08em; margin: 15px 0 4px; }
+.reading-topics dd { margin: 0; }
+.reading-topics dd:last-child { color: #c4e2da; }
+#app .gua-focus { margin-bottom: 16px; }
+#app .number-note { font-size: .94rem; padding: 3px 0 13px; color: #c8d7d1; line-height: 1.78; }
+#app .wuge-sancai { display: flex; flex-wrap: wrap; }
+#app .cross-fate-card, #app .name-eval-card, #app .tiyong-card,
+#app .liuren-result-card, #app .meihua-card, #app .bian-gua-card {
+    text-align: left;
+    border: var(--rule);
+    padding: 16px;
+    border-radius: 6px;
+    background: #132327;
+    margin: 12px 0;
+    font-size: 1rem;
+    line-height: 1.8;
+}
+#app .card-header { font-size: 1.08rem; margin-bottom: 8px; }
+#app .plain-card { text-align: start; font-size: 1rem; line-height: 1.85; }
+#journal-list .reading-topics { font-size: .95rem; }
+#journal-list .reading-extra p { padding: 0; }
+#journal-list .gua-focus { padding: 10px; }
+#journal-list .gua-focus p { padding-block: 4px; }
+#journal-list .plain-card { color: var(--color-text); padding: 12px; }
+@media(max-width: 480px) {
+    .chart table { font-size: 13px; }
+    .chart tr:nth-child(2) td { font-size: 18px; }
+    .chart .elements { font-size: 14px; }
+    #app .chart :is(td, th) { padding-inline: 0; }
+    #app .chart tr:nth-child(5) td { font-size: 12px; word-spacing: -2px; }
+    #app .btn-aux[data-field=locate], .clock-options label { font-size: 13px; letter-spacing: 0; }
+    #app .reading-topics, #app .plain-card { font-size: 15px; }
+    #app .wuge-card, #app .meihua-card, #app .bian-gua-card { padding: 12px; }
+    #app .wuge-row { gap: 5px; flex-wrap: wrap; }
+    #app .wuge-judgment { width: auto; }
+}

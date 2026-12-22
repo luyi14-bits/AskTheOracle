@@ -95,7 +95,21 @@ var LunarCalendar = (function () {
         return Math.floor((hour + 1) / 2) % 12 + 1; // 23、0 点为子时，1、2 点为丑时
     }
 
-    return { solarToLunar, fromLunar, lunarMonthDays, hourToShift };
+    // 由同一份年、月表逆推，避免按两套历法处理手填闰月。
+    function lunarToSolar(year, month, day, isLeap = false) {
+        if (!fromLunar(year, month, day, isLeap)) return null;
+        const index = year - BASE_YEAR;
+        let offset = day - 1;
+        for (let i = 0; i < index; i++) offset += years[i].days;
+        for (const entry of years[index].months) {
+            if (entry.month === month && entry.isLeap === isLeap) break;
+            offset += entry.days;
+        }
+        const d = new Date(EPOCH + offset * DAY_MS);
+        return {year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate()};
+    }
+
+    return { solarToLunar, lunarToSolar, fromLunar, lunarMonthDays, hourToShift };
 })();
 
 var YAO_LABELS = ["初", "二", "三", "四", "五", "上"];
@@ -121,12 +135,12 @@ var isCrossModeActive = false;
 
 // --- 交叉起卦命运等级 ---
 
-var CROSS_FATE = {
-    5: { label: '大吉·天人合一', text: '姓名与生辰八字高度契合，天时地利人和俱全，万事顺遂。', color: '#4caf50' },
-    4: { label: '吉·相辅相成', text: '姓名与生辰配合得当，运势通畅，努力有回报。', color: '#2196f3' },
-    3: { label: '平·中规中矩', text: '姓名与生辰五行搭配一般，无大碍亦无大助，需自身努力。', color: '#c9a94e' },
-    2: { label: '弱·略有冲克', text: '姓名与生辰存在轻微冲克，行事多遇小阻，宜修身养性。', color: '#ffc107' },
-    1: { label: '凶·刑冲克害', text: '姓名与生辰严重不协，多有波折，建议调整或择吉改名。', color: '#e05555' }
+const CROSS_FATE = {
+    5: { label: '相生相扶', text: '按这套规则，体用相生，五格与三才也没有触发降级。可以把这份呼应当作一个话题，请家人各讲一件与名字寓意相近的真实经历。' },
+    4: { label: '相辅相成', text: '合参结果偏向互相配合。回想别人第一次听到名字时的印象，再和自己最喜欢的那层含义对照，看看两者有哪些地方相通。' },
+    3: { label: '有同有异', text: '几种看法组合起来落在中间。你可以分别看字义、声调和家人取名时的愿望，试着找出自己最愿意保留的部分。' },
+    2: { label: '侧重不同', text: '笔画和生辰在这个算法里得到的方向有些差别。若名字寄托的期待和你的兴趣不同，先和家人谈谈期待从何而来，再讲自己的选择。' },
+    1: { label: '留意分歧', text: '这一级可能来自体用受制，也可能来自几项数理叠加。分数不能判断人的前途，更不必因此改名。日常称呼是否舒服、字义是否喜欢，更值得亲自确认。' }
 };
 
 // [FIX B3] COMPOUND_SURNAMES 去重：移除 司马/宇文/慕容/诸葛/欧阳/梁丘 重复条目
@@ -253,22 +267,6 @@ function getYaoLabel(index, type) {
     return type === 'yang' ? '九' + pos : '六' + pos;
 }
 
-function appendTextWithLabel(parent, label, text) {
-    const strong = document.createElement('strong');
-    strong.textContent = label;
-    parent.appendChild(strong);
-    parent.appendChild(document.createTextNode(text));
-}
-
-function appendPlainCard(fragment, gua) {
-    var text = getPlainText(gua);
-    if (!text) return;
-    var card = document.createElement('div');
-    card.className = 'plain-card';
-    card.textContent = text;
-    fragment.appendChild(card);
-}
-
 // --- 音效系统 ---
 
 var audioCtx = null;
@@ -322,8 +320,8 @@ const modeInfo = {
     daily: ['daily-controls', '一日一卦', '按本地日期取卦，今天再次打开，仍是同一卦。'],
     lot: ['lot-controls', '心有所问，抽签一支', '每支签对应一卦，六十四签中随机抽取。'],
     meihua: ['meihua-controls', '梅花易数', '输入三个 1 到 9999 之间的整数，也可按时间起卦。'],
-    birth: ['birthday-controls', '生辰起卦', '选择公历或农历，按出生时的当地钟点填写，小时为 0 到 23。'],
-    name: ['name-controls', '姓名起卦', '输入中文姓名，查看笔画和五格。也可合参公历生辰。'],
+    birth: ['birthday-controls', '生辰起卦 · 八字命盘', '按出生地的钟表时间填写，小时用 0 到 23，分钟留空按整点。'],
+    name: ['name-controls', '姓名起卦', '输入中文姓名看笔画与五格。选择交叉分析，可加入公历生辰和八字命盘。'],
     jiaobei: ['jiaobei-controls', '掷筊问杯', '连掷六次，从初爻到上爻，记录每一次杯象。'],
     liuren: ['liuren-controls', '掐指小六壬', '按月、日、时三步推算。农历时辰编号从子时 1 到亥时 12。']
 };
@@ -382,9 +380,7 @@ function showReading(key, result, restore = false) {
             symbol.textContent = trigram.symbol;
             display.append(symbol);
         }
-        if (key === 'cross') renderCrossResult(result);
-        else if (key === 'name') renderNameResult(result);
-        else renderMeihuaResult(result);
+        renderResult(result);
         if (key === 'birth') {
             const l = result.lunar;
             const origin = document.createElement('p');
@@ -404,6 +400,7 @@ function showReading(key, result, restore = false) {
         if (key === 'lot') heading.prepend('第' + result.benGua.id + '签 · ');
         if (key === 'daily') heading.prepend('今日 · ');
     }
+    if (result.chart) elById('gua-interpretation').prepend(BirthPanel.render(result.chart));
     elById('prompt').textContent = heading.textContent;
     if (key === 'daily') elById('hint').textContent = result.castDate + ' · 一日一卦';
     if (key === 'lot') elById('hint').textContent = result.benGua.judgement;
@@ -486,12 +483,28 @@ async function animatedCast(key, button) {
     }
 }
 
+function showDateLimit() {
+    elById('messages').textContent = '校正后的日期超出历表范围，请检查出生地、时区和日期。';
+}
+
+function computeChart(key, date, hour) {
+    try {
+        return BirthPanel.compute(key, date, hour);
+    } catch (error) {
+        elById('messages').textContent = error instanceof RangeError ? error.message : '命盘暂时无法生成，请重新加载完整页面。';
+        if (!(error instanceof RangeError)) console.error(error);
+        return null;
+    }
+}
+
 function doBirthCast() {
     const inputs = ['year', 'month', 'day', 'hour'].map(field => elById('birth-' + field));
     inputs.forEach(input => input.classList.remove('error'));
     const lunar = document.querySelector('input[name=calendar]:checked').value === 'lunar';
     const values = inputs.map(readWholeNumber);
-    const result = birthCast(...values, lunar, lunar && elById('birth-leap').checked);
+    const leap = lunar && elById('birth-leap').checked;
+    const [year, month, day, hour] = values;
+    let result = birthCast(...values, lunar, leap);
     if (!result) {
         const first = inputs.find(input => !input.value || !input.validity.valid) || inputs[2];
         first.classList.add('error');
@@ -499,7 +512,17 @@ function doBirthCast() {
         elById('messages').textContent = '请核对日期和小时，农历闰月需与当年的历法一致。';
         return;
     }
-    showReading('birth', result);
+    const date = lunar ? LunarCalendar.lunarToSolar(year, month, day, leap) : {year, month, day};
+    const chart = computeChart('birth', date, hour);
+    if (!chart) return;
+    const t = chart.effective;
+    if (t.year === date.year && t.month === date.month && t.day === date.day) {
+        result = birthCast(year, month, day, t.hour, lunar, leap);
+    } else {
+        result = birthCast(t.year, t.month, t.day, t.hour);
+    }
+    if (!result) return showDateLimit();
+    showReading('birth', { ...result, chart });
 }
 
 function toggleCross(active) {
@@ -519,6 +542,7 @@ function resetReading() {
         if (field.type === 'checkbox') field.checked = false;
         field.classList.remove('error');
     });
+    if (currentMode === 'birth' || currentMode === 'name') BirthPanel.reset(currentMode === 'name' ? 'cross' : 'birth');
     if (readingKey() === 'solar') {
         const now = new Date();
         elById('liuren-sel-year').value = now.getFullYear();
@@ -554,6 +578,14 @@ document.addEventListener('DOMContentLoaded', () => {
             elById('offline-status').textContent = '离线资源未就绪，请联网刷新。';
         });
     }
+    BirthPanel.init();
+    document.querySelectorAll('.place').forEach(panel => {
+        panel.addEventListener('placechange', () => {
+            const key = panel.id.split('-')[0];
+            readings.delete(key);
+            if (readingKey() === key) clearStage();
+        });
+    });
     Journal.init();
     switchMode('tongqian');
     document.addEventListener('visibilitychange', refreshDate);
@@ -613,7 +645,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (visibleReading) Journal.download(visibleReading.key, visibleReading.result);
     });
     document.querySelectorAll('main input, main select').forEach(input => {
-        if (input.type === 'number') input.inputMode = 'numeric';
+        if (input.type === 'number' && input.dataset.field !== 'longitude') input.inputMode = 'numeric';
         input.addEventListener('input', () => {
             input.classList.remove('error');
             readings.delete(readingKey());
@@ -632,6 +664,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     elById('main-stage').addEventListener('click', event => {
         if (!event.target.closest('.btn-primary')) return;
+        if (visibleReading || elById('messages').textContent) return;
         const invalid = [...document.querySelectorAll('input.error')].find(input => input.offsetWidth > 0);
         if (!invalid) return;
         if (!elById('messages').textContent) {
@@ -642,86 +675,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// 所有六十四卦结果共用一套解签。姓名、出生日期等输入只在当前页面展示。
 function renderResult(result) {
-    const nameEl = document.getElementById('gua-name');
-    const symbolEl = document.getElementById('gua-symbol');
-    const interpEl = document.getElementById('gua-interpretation');
-
-    const { benGua, bianGua, changingIndices, focus, yaoLines } = result;
-
-    nameEl.textContent = `${benGua.name} ${benGua.symbol}`;
-    symbolEl.textContent = benGua.symbol;
-
-    interpEl.textContent = '';
+    const {benGua, strokes, lunar, shichen, upper, lower, dongYao} = result;
+    elById('gua-name').textContent = benGua.name + ' ' + benGua.symbol;
+    elById('gua-symbol').textContent = benGua.symbol;
     const fragment = document.createDocumentFragment();
-
-    const judgement = document.createElement('div');
-    judgement.className = 'gua-judgement';
-    appendTextWithLabel(judgement, '卦辞：', benGua.judgement);
-    fragment.appendChild(judgement);
-
-    appendPlainCard(fragment, benGua);
-
-    const yaoList = document.createElement('div');
-    yaoList.className = 'yao-lines-list';
-    for (let i = 5; i >= 0; i--) {
-        const line = benGua.lines[i];
-        const isChanging = yaoLines[i].changing;
-        const item = document.createElement('div');
-        item.className = isChanging ? 'yao-line-item changing' : 'yao-line-item';
-        item.textContent = line;
-        yaoList.appendChild(item);
+    if (strokes) {
+        const detail = document.createElement('div');
+        detail.className = 'stroke-detail';
+        const letters = [...strokes.surnameChars, ...strokes.givenChars];
+        detail.textContent = letters.map(x => x.char + ' ' + x.stroke + '画').join(' / ');
+        const origin = document.createElement('p');
+        origin.className = 'stroke-sum';
+        origin.textContent = lunar
+            ? '农历' + lunar.lunarYear + '年' + (lunar.isLeap ? '闰' : '') + lunar.lunarMonth + '月' +
+                lunar.lunarDay + '日 ' + symbols[shichen - 1] + '时。姓加年支取上卦，名加农历月取下卦，日加时辰取动爻。'
+            : '姓 ' + strokes.surnameStrokes + ' 画，名 ' + strokes.givenStrokes + ' 画，共 ' + strokes.totalStrokes + ' 画。';
+        detail.append(origin);
+        fragment.append(detail);
+        Readings.nameCard(fragment, result);
     }
-    fragment.appendChild(yaoList);
-
-    if (bianGua) {
-        const card = document.createElement('div');
-        card.className = 'bian-gua-card';
-
-        const header = document.createElement('div');
-        header.className = 'bian-gua-header';
-        header.textContent = `→ 变卦：${bianGua.name} ${bianGua.symbol}`;
-        card.appendChild(header);
-
-        const bgJudgement = document.createElement('div');
-        bgJudgement.className = 'bian-gua-judgement';
-        appendTextWithLabel(bgJudgement, '卦辞：', bianGua.judgement);
-        card.appendChild(bgJudgement);
-
-        const bgPlainText = getPlainText(bianGua);
-        if (bgPlainText) {
-            const bgp = document.createElement('div');
-            bgp.className = 'plain-card';
-            bgp.style.marginTop = '8px';
-            bgp.textContent = '💬 ' + bgPlainText;
-            card.appendChild(bgp);
-        }
-
-        fragment.appendChild(card);
+    if (upper) {
+        const source = document.createElement('p');
+        source.className = 'meihua-source';
+        source.textContent = '上卦 ' + upper.xiantianNum + ' ' + upper.symbol +
+            '　下卦 ' + lower.xiantianNum + ' ' + lower.symbol + '　动在第 ' + dongYao + ' 爻';
+        fragment.append(source);
     }
-
-    const focusDiv = document.createElement('div');
-    focusDiv.className = 'gua-focus';
-
-    const focusHeader = document.createElement('div');
-    focusHeader.className = 'gua-focus-header';
-    focusHeader.textContent = '⚡ 解读焦点';
-    focusDiv.appendChild(focusHeader);
-
-    const primary = document.createElement('div');
-    primary.className = 'gua-focus-primary';
-    appendTextWithLabel(primary, '主看：', focus.primary);
-    focusDiv.appendChild(primary);
-
-    if (focus.secondary) {
-        const secondary = document.createElement('div');
-        secondary.className = 'gua-focus-secondary';
-        appendTextWithLabel(secondary, '次看：', focus.secondary);
-        focusDiv.appendChild(secondary);
-    }
-
-    fragment.appendChild(focusDiv);
-    interpEl.appendChild(fragment);
+    Readings.appendGua(fragment, result);
+    if (strokes) renderWuge(result, fragment);
+    elById('gua-interpretation').replaceChildren(fragment);
 }
 
 function numberToTrigram(n) {
@@ -775,116 +759,6 @@ function judgeShengKe(tiWuxing, yongWuxing) {
     if (WUXING_SHENG[tiWuxing] === yongWuxing) return { relation: '体生用', judgment: '泄气', level: 2 };
     if (WUXING_KE[yongWuxing] === tiWuxing)    return { relation: '用克体', judgment: '凶', level: 1 };
     return { relation: '未知', judgment: '', level: 0 };
-}
-
-function renderMeihuaResult(result) {
-    const nameEl = document.getElementById('gua-name');
-    const symbolEl = document.getElementById('gua-symbol');
-    const interpEl = document.getElementById('gua-interpretation');
-
-    const { benGua, huGua, bianGua, tiYong, shengke, upper, lower, dongYao, focus } = result;
-
-    nameEl.textContent = `${benGua.name} ${benGua.symbol}`;
-    symbolEl.textContent = '';
-
-    interpEl.textContent = '';
-    const fragment = document.createDocumentFragment();
-
-    const benCard = document.createElement('div');
-    benCard.className = 'meihua-card';
-    const benHeader = document.createElement('div');
-    benHeader.className = 'card-header';
-    benHeader.textContent = `本卦：${benGua.name} ${benGua.symbol}`;
-    benCard.appendChild(benHeader);
-    const benBody = document.createElement('div');
-    benBody.className = 'card-body';
-    const source = document.createElement('div');
-    source.className = 'meihua-source';
-    source.textContent = `数理来源：上卦=${upper.xiantianNum}(${upper.symbol}) × 下卦=${lower.xiantianNum}(${lower.symbol})，动爻=${dongYao}`;
-    benBody.appendChild(source);
-    const benJudgement = document.createElement('div');
-    benJudgement.className = 'gua-judgement';
-    appendTextWithLabel(benJudgement, '卦辞：', benGua.judgement);
-    benBody.appendChild(benJudgement);
-    benCard.appendChild(benBody);
-    fragment.appendChild(benCard);
-
-    appendPlainCard(fragment, benGua);
-
-    const huCard = document.createElement('div');
-    huCard.className = 'meihua-card';
-    const huHeader = document.createElement('div');
-    huHeader.className = 'card-header';
-    huHeader.textContent = `互卦：${huGua.name} ${huGua.symbol}`;
-    huCard.appendChild(huHeader);
-    const huBody = document.createElement('div');
-    huBody.className = 'card-body';
-    huBody.textContent = '揭示发展过程中的中间状态';
-    huCard.appendChild(huBody);
-    fragment.appendChild(huCard);
-
-    if (bianGua) {
-        const card = document.createElement('div');
-        card.className = 'bian-gua-card';
-        const header = document.createElement('div');
-        header.className = 'bian-gua-header';
-        header.textContent = `→ 变卦：${bianGua.name} ${bianGua.symbol}`;
-        card.appendChild(header);
-        const bgJudgement = document.createElement('div');
-        bgJudgement.className = 'bian-gua-judgement';
-        appendTextWithLabel(bgJudgement, '卦辞：', bianGua.judgement);
-        card.appendChild(bgJudgement);
-
-        var plainText = getPlainText(bianGua);
-        if (plainText) {
-            var bp = document.createElement('div');
-            bp.className = 'plain-card';
-            bp.style.marginTop = '8px';
-            bp.textContent = '💬 ' + plainText;
-            card.appendChild(bp);
-        }
-
-        fragment.appendChild(card);
-    }
-
-    const levelClass = `tiyong-level-${shengke.level}`;
-    const tiyongCard = document.createElement('div');
-    tiyongCard.className = `tiyong-card ${levelClass}`;
-    const tiyongHeader = document.createElement('div');
-    tiyongHeader.className = 'card-header';
-    const icon = shengke.level >= 5 ? '✅' : shengke.level >= 4 ? '✅' : shengke.level >= 3 ? '✔️' : shengke.level >= 2 ? '⚠️' : '❌';
-    tiyongHeader.textContent = `${icon} 体用生克 — ${shengke.judgment}`;
-    tiyongCard.appendChild(tiyongHeader);
-    const tiyongBody = document.createElement('div');
-    tiyongBody.className = 'card-body';
-    tiyongBody.textContent = `体卦=${tiYong.tiGua.symbol} ${TRIGRAM_WUXING[tiYong.tiGua.symbol]} / 用卦=${tiYong.yongGua.symbol} ${TRIGRAM_WUXING[tiYong.yongGua.symbol]} | ${shengke.relation}`;
-    tiyongCard.appendChild(tiyongBody);
-    fragment.appendChild(tiyongCard);
-
-    const focusDiv = document.createElement('div');
-    focusDiv.className = 'gua-focus';
-    const focusHeader = document.createElement('div');
-    focusHeader.className = 'gua-focus-header';
-    focusHeader.textContent = '⚡ 解读焦点';
-    focusDiv.appendChild(focusHeader);
-    const primary = document.createElement('div');
-    primary.className = 'gua-focus-primary';
-    appendTextWithLabel(primary, '主看：', focus.primary);
-    focusDiv.appendChild(primary);
-    if (focus.secondary) {
-        const secondary = document.createElement('div');
-        secondary.className = 'gua-focus-secondary';
-        appendTextWithLabel(secondary, '次看：', focus.secondary);
-        focusDiv.appendChild(secondary);
-    }
-    fragment.appendChild(focusDiv);
-
-    // 【FIX】五格姓名学卡片仅用于姓名起卦结果，梅花易数不含 strokes 字段
-    if (result.strokes) {
-        renderWuge(result, fragment);
-    }
-
-    interpEl.appendChild(fragment);
 }
 
 // number 输入框也允许指数和小数。先核对十进制整数文本，避免 parseInt 静默截断。
@@ -1029,174 +903,6 @@ function crossCast(name, year, month, day, hour) {
     return { ...reading, parsed, strokes, lunar, shichen, fateLevel, wuge };
 }
 
-function renderCrossResult(result) {
-    var nameEl = document.getElementById('gua-name');
-    var symbolEl = document.getElementById('gua-symbol');
-    var interpEl = document.getElementById('gua-interpretation');
-
-    var { parsed, strokes, lunar, shichen, benGua, huGua, bianGua, tiYong, shengke, upper, lower, dongYao, focus, fateLevel } = result;
-
-    nameEl.textContent = benGua.name + ' ' + benGua.symbol;
-    symbolEl.textContent = '';
-
-    interpEl.textContent = '';
-    var fragment = document.createDocumentFragment();
-
-    // 生辰信息 + 笔画明细
-    var detailDiv = document.createElement('div');
-    detailDiv.className = 'stroke-detail';
-    var strokeEntries = [];
-    strokes.surnameChars.concat(strokes.givenChars).forEach(function (x) {
-        var span = document.createElement('span');
-        span.className = 'stroke-char';
-        span.appendChild(document.createTextNode(x.char));
-        span.appendChild(document.createTextNode('→'));
-        var numSpan = document.createElement('span');
-        numSpan.className = 'stroke-num';
-        numSpan.textContent = x.stroke;
-        span.appendChild(numSpan);
-        span.appendChild(document.createTextNode('画'));
-        strokeEntries.push(span);
-    });
-    strokeEntries.forEach(function (s, i) {
-        if (i > 0) detailDiv.appendChild(document.createTextNode(' / '));
-        detailDiv.appendChild(s);
-    });
-    var br1 = document.createElement('br');
-    detailDiv.appendChild(br1);
-    var lunarSpan = document.createElement('span');
-    lunarSpan.className = 'stroke-sum';
-    lunarSpan.textContent = '农历' + lunar.lunarYear + '年' + (lunar.isLeap ? '闰' : '') + lunar.lunarMonth + '月' + lunar.lunarDay + '日 ' + symbols[shichen - 1] + '时';
-    detailDiv.appendChild(lunarSpan);
-    var br2 = document.createElement('br');
-    detailDiv.appendChild(br2);
-    var formulaSpan = document.createElement('span');
-    formulaSpan.className = 'stroke-sum';
-    formulaSpan.textContent = '上卦=(姓' + strokes.surnameStrokes + '+' + lunar.yearZhiNum + ')%8=' + upper.xiantianNum + ' / 下卦=(名' + strokes.givenStrokes + '+' + lunar.lunarMonth + ')%8=' + lower.xiantianNum + ' / 动爻=(' + lunar.lunarDay + '+' + shichen + ')%6=' + dongYao;
-    detailDiv.appendChild(formulaSpan);
-    fragment.appendChild(detailDiv);
-
-    // 交叉命运卡片
-    var fate = CROSS_FATE[fateLevel] || CROSS_FATE[3];
-    var fateCard = document.createElement('div');
-    fateCard.className = 'cross-fate-card';
-    fateCard.style.borderColor = fate.color;
-    var fateHeader = document.createElement('div');
-    fateHeader.className = 'card-header';
-    fateHeader.style.color = fate.color;
-    fateHeader.textContent = fate.label;
-    fateCard.appendChild(fateHeader);
-    var fateBody = document.createElement('div');
-    fateBody.className = 'card-body';
-    fateBody.textContent = fate.text;
-    fateCard.appendChild(fateBody);
-    fragment.appendChild(fateCard);
-
-    // 本卦卡片
-    var benCard = document.createElement('div');
-    benCard.className = 'meihua-card';
-    var benHeader = document.createElement('div');
-    benHeader.className = 'card-header';
-    benHeader.textContent = '本卦：' + benGua.name + ' ' + benGua.symbol;
-    benCard.appendChild(benHeader);
-    var benBody = document.createElement('div');
-    benBody.className = 'card-body';
-    var benJudgement = document.createElement('div');
-    var strong1 = document.createElement('strong');
-    strong1.textContent = '卦辞：';
-    benJudgement.appendChild(strong1);
-    benJudgement.appendChild(document.createTextNode(benGua.judgement));
-    benBody.appendChild(benJudgement);
-    benCard.appendChild(benBody);
-    fragment.appendChild(benCard);
-
-    appendPlainCard(fragment, benGua);
-
-    // 互卦
-    var huCard = document.createElement('div');
-    huCard.className = 'meihua-card';
-    var huHeader = document.createElement('div');
-    huHeader.className = 'card-header';
-    huHeader.textContent = '互卦：' + huGua.name + ' ' + huGua.symbol;
-    huCard.appendChild(huHeader);
-    var huBody = document.createElement('div');
-    huBody.className = 'card-body';
-    huBody.textContent = '揭示发展过程中的中间状态';
-    huCard.appendChild(huBody);
-    fragment.appendChild(huCard);
-
-    // 变卦
-    if (bianGua) {
-        var bCard = document.createElement('div');
-        bCard.className = 'bian-gua-card';
-        var bHeader = document.createElement('div');
-        bHeader.className = 'bian-gua-header';
-        bHeader.textContent = '→ 变卦：' + bianGua.name + ' ' + bianGua.symbol;
-        bCard.appendChild(bHeader);
-        var bJudgement = document.createElement('div');
-        bJudgement.className = 'bian-gua-judgement';
-        var strong2 = document.createElement('strong');
-        strong2.textContent = '卦辞：';
-        bJudgement.appendChild(strong2);
-        bJudgement.appendChild(document.createTextNode(bianGua.judgement));
-        bCard.appendChild(bJudgement);
-        var bPlainText = getPlainText(bianGua);
-        if (bPlainText) {
-            var bp = document.createElement('div');
-            bp.className = 'plain-card';
-            bp.style.marginTop = '8px';
-            bp.textContent = '💬 ' + bPlainText;
-            bCard.appendChild(bp);
-        }
-        fragment.appendChild(bCard);
-    }
-
-    // 体用生克
-    var levelClass = 'tiyong-level-' + shengke.level;
-    var tiyongCard = document.createElement('div');
-    tiyongCard.className = 'tiyong-card ' + levelClass;
-    var tiyongHeader = document.createElement('div');
-    tiyongHeader.className = 'card-header';
-    var icon = shengke.level >= 5 ? '✅' : shengke.level >= 4 ? '✅' : shengke.level >= 3 ? '✔️' : shengke.level >= 2 ? '⚠️' : '❌';
-    tiyongHeader.textContent = icon + ' 体用生克 — ' + shengke.judgment;
-    tiyongCard.appendChild(tiyongHeader);
-    var tiyongBody = document.createElement('div');
-    tiyongBody.className = 'card-body';
-    tiyongBody.textContent = '体卦=' + tiYong.tiGua.symbol + ' ' + TRIGRAM_WUXING[tiYong.tiGua.symbol] + ' / 用卦=' + tiYong.yongGua.symbol + ' ' + TRIGRAM_WUXING[tiYong.yongGua.symbol] + ' | ' + shengke.relation;
-    tiyongCard.appendChild(tiyongBody);
-    fragment.appendChild(tiyongCard);
-
-    // 焦点解读
-    var focusDiv = document.createElement('div');
-    focusDiv.className = 'gua-focus';
-    var focusHeader = document.createElement('div');
-    focusHeader.className = 'gua-focus-header';
-    focusHeader.textContent = '⚡ 解读焦点';
-    focusDiv.appendChild(focusHeader);
-    var primary = document.createElement('div');
-    primary.className = 'gua-focus-primary';
-    var strongF = document.createElement('strong');
-    strongF.textContent = '主看：';
-    primary.appendChild(strongF);
-    primary.appendChild(document.createTextNode(focus.primary));
-    focusDiv.appendChild(primary);
-    if (focus.secondary) {
-        var secondary = document.createElement('div');
-        secondary.className = 'gua-focus-secondary';
-        var strongS = document.createElement('strong');
-        strongS.textContent = '次看：';
-        secondary.appendChild(strongS);
-        secondary.appendChild(document.createTextNode(focus.secondary));
-        focusDiv.appendChild(secondary);
-    }
-    fragment.appendChild(focusDiv);
-
-    // 【FIX A3】交叉分析结果追加五格姓名学卡片
-    renderWuge(result, fragment);
-
-    interpEl.appendChild(fragment);
-}
-
 function doCrossCast() {
     var nameInput = document.getElementById('input-name');
     var yearInput = document.getElementById('input-birth-year');
@@ -1222,178 +928,17 @@ function doCrossCast() {
     if (!LunarCalendar.solarToLunar(year, month, day)) { dayInput.classList.add('error'); return; }
     if (isNaN(hour) || hour < 0 || hour > 23) { hourInput.classList.add('error'); return; }
 
-    var result = crossCast(name, year, month, day, hour);
+    const chart = computeChart('cross', {year, month, day}, hour);
+    if (!chart) return;
+    const t = chart.effective;
+    if (!LunarCalendar.solarToLunar(t.year, t.month, t.day)) return showDateLimit();
+    var result = crossCast(name, t.year, t.month, t.day, t.hour);
     if (!result) {
         nameInput.classList.add('error');
         return;
     }
 
-    showReading('cross', result);
-}
-
-// --- 原有 renderNameResult ---
-
-function renderNameResult(result) {
-    var nameEl = document.getElementById('gua-name');
-    var symbolEl = document.getElementById('gua-symbol');
-    var interpEl = document.getElementById('gua-interpretation');
-
-    var { parsed, strokes, benGua, huGua, bianGua, tiYong, shengke, upper, lower, dongYao, focus } = result;
-
-    nameEl.textContent = benGua.name + ' ' + benGua.symbol;
-    symbolEl.textContent = '';
-
-    interpEl.textContent = '';
-    var fragment = document.createDocumentFragment();
-
-    var detailDiv = document.createElement('div');
-    detailDiv.className = 'stroke-detail';
-    var strokeEntries = [];
-    strokes.surnameChars.concat(strokes.givenChars).forEach(function (x) {
-        var span = document.createElement('span');
-        span.className = 'stroke-char';
-        span.appendChild(document.createTextNode(x.char));
-        span.appendChild(document.createTextNode('→'));
-        var numSpan = document.createElement('span');
-        numSpan.className = 'stroke-num';
-        numSpan.textContent = x.stroke;
-        span.appendChild(numSpan);
-        span.appendChild(document.createTextNode('画'));
-        strokeEntries.push(span);
-    });
-    strokeEntries.forEach(function (s, i) {
-        if (i > 0) detailDiv.appendChild(document.createTextNode(' / '));
-        detailDiv.appendChild(s);
-    });
-    var br = document.createElement('br');
-    detailDiv.appendChild(br);
-    var sumSpan = document.createElement('span');
-    sumSpan.className = 'stroke-sum';
-    sumSpan.textContent = '姓' + strokes.surnameStrokes + '画 + 名' + strokes.givenStrokes + '画 = ' + strokes.totalStrokes + '画，动在第' + dongYao + '爻';
-    detailDiv.appendChild(sumSpan);
-    fragment.appendChild(detailDiv);
-
-    var benCard = document.createElement('div');
-    benCard.className = 'meihua-card';
-    var benHeader = document.createElement('div');
-    benHeader.className = 'card-header';
-    benHeader.textContent = '本卦：' + benGua.name + ' ' + benGua.symbol;
-    benCard.appendChild(benHeader);
-    var benBody = document.createElement('div');
-    benBody.className = 'card-body';
-    var benJudgement = document.createElement('div');
-    var strong1 = document.createElement('strong');
-    strong1.textContent = '卦辞：';
-    benJudgement.appendChild(strong1);
-    benJudgement.appendChild(document.createTextNode(benGua.judgement));
-    benBody.appendChild(benJudgement);
-    benCard.appendChild(benBody);
-    fragment.appendChild(benCard);
-
-    appendPlainCard(fragment, benGua);
-
-    var huCard = document.createElement('div');
-    huCard.className = 'meihua-card';
-    var huHeader = document.createElement('div');
-    huHeader.className = 'card-header';
-    huHeader.textContent = '互卦：' + huGua.name + ' ' + huGua.symbol;
-    huCard.appendChild(huHeader);
-    var huBody = document.createElement('div');
-    huBody.className = 'card-body';
-    huBody.textContent = '揭示发展过程中的中间状态';
-    huCard.appendChild(huBody);
-    fragment.appendChild(huCard);
-
-    if (bianGua) {
-        var bCard = document.createElement('div');
-        bCard.className = 'bian-gua-card';
-        var bHeader = document.createElement('div');
-        bHeader.className = 'bian-gua-header';
-        bHeader.textContent = '→ 变卦：' + bianGua.name + ' ' + bianGua.symbol;
-        bCard.appendChild(bHeader);
-        var bJudgement = document.createElement('div');
-        bJudgement.className = 'bian-gua-judgement';
-        var strong2 = document.createElement('strong');
-        strong2.textContent = '卦辞：';
-        bJudgement.appendChild(strong2);
-        bJudgement.appendChild(document.createTextNode(bianGua.judgement));
-        bCard.appendChild(bJudgement);
-
-        var bPlainText = getPlainText(bianGua);
-        if (bPlainText) {
-            var bp = document.createElement('div');
-            bp.className = 'plain-card';
-            bp.style.marginTop = '8px';
-            bp.textContent = '💬 ' + bPlainText;
-            bCard.appendChild(bp);
-        }
-
-        fragment.appendChild(bCard);
-    }
-
-    var levelClass = 'tiyong-level-' + shengke.level;
-    var tiyongCard = document.createElement('div');
-    tiyongCard.className = 'tiyong-card ' + levelClass;
-    var tiyongHeader = document.createElement('div');
-    tiyongHeader.className = 'card-header';
-    var icon = shengke.level >= 5 ? '✅' : shengke.level >= 4 ? '✅' : shengke.level >= 3 ? '✔️' : shengke.level >= 2 ? '⚠️' : '❌';
-    tiyongHeader.textContent = icon + ' 体用生克 — ' + shengke.judgment;
-    tiyongCard.appendChild(tiyongHeader);
-    var tiyongBody = document.createElement('div');
-    tiyongBody.className = 'card-body';
-    tiyongBody.textContent = '体卦=' + tiYong.tiGua.symbol + ' ' + TRIGRAM_WUXING[tiYong.tiGua.symbol] + ' / 用卦=' + tiYong.yongGua.symbol + ' ' + TRIGRAM_WUXING[tiYong.yongGua.symbol] + ' | ' + shengke.relation;
-    tiyongCard.appendChild(tiyongBody);
-    fragment.appendChild(tiyongCard);
-
-    var nameEval = document.createElement('div');
-    nameEval.className = 'name-eval-card ' + levelClass;
-    var evalHeader = document.createElement('div');
-    evalHeader.className = 'card-header';
-    var evalIcon = shengke.level >= 5 ? '✅' : shengke.level >= 4 ? '✅' : shengke.level >= 3 ? '✔️' : shengke.level >= 2 ? '⚠️' : '❌';
-    var evalLabel = shengke.level >= 5 ? '大吉·旺命名' : shengke.level >= 4 ? '吉·佳命名' : shengke.level >= 3 ? '平·中命名' : shengke.level >= 2 ? '泄·弱命名' : '凶·阻命名';
-    evalHeader.textContent = evalIcon + ' 命名评价 — ' + evalLabel;
-    nameEval.appendChild(evalHeader);
-    var evalBody = document.createElement('div');
-    evalBody.className = 'card-body';
-    var evalTexts = {
-        5: '这名字旺你，对命主有强大助益，名如其人气势如虹。',
-        4: '这名字不错，内外和谐，与命主相得益彰。',
-        3: '这名字尚可，虽有压力但可转化为动力。',
-        2: '这名字对命主有所损耗，付出较多但收获有限。',
-        1: '这名字给命主带来阻力，建议慎重考虑改名。'
-    };
-    evalBody.textContent = evalTexts[shengke.level] || '';
-    nameEval.appendChild(evalBody);
-    fragment.appendChild(nameEval);
-
-    // 五格姓名学卡片
-    renderWuge(result, fragment);
-
-    var focusDiv = document.createElement('div');
-    focusDiv.className = 'gua-focus';
-    var focusHeader = document.createElement('div');
-    focusHeader.className = 'gua-focus-header';
-    focusHeader.textContent = '⚡ 解读焦点';
-    focusDiv.appendChild(focusHeader);
-    var primary = document.createElement('div');
-    primary.className = 'gua-focus-primary';
-    var strongF = document.createElement('strong');
-    strongF.textContent = '主看：';
-    primary.appendChild(strongF);
-    primary.appendChild(document.createTextNode(focus.primary));
-    focusDiv.appendChild(primary);
-    if (focus.secondary) {
-        var secondary = document.createElement('div');
-        secondary.className = 'gua-focus-secondary';
-        var strongS = document.createElement('strong');
-        strongS.textContent = '次看：';
-        secondary.appendChild(strongS);
-        secondary.appendChild(document.createTextNode(focus.secondary));
-        focusDiv.appendChild(secondary);
-    }
-    fragment.appendChild(focusDiv);
-
-    interpEl.appendChild(fragment);
+    showReading('cross', { ...result, chart });
 }
 
 function doNameCast() {
@@ -1483,10 +1028,7 @@ function renderLiurenResult(liuren) {
     cardInfo.textContent = '五行: ' + liuren.result.element + ' | 方位: ' + liuren.result.direction;
     card.appendChild(cardInfo);
 
-    var cardMeaning = document.createElement('div');
-    cardMeaning.className = 'liuren-result-meaning';
-    cardMeaning.textContent = liuren.result.meaning;
-    card.appendChild(cardMeaning);
+    Readings.signDetail(card, liuren.result);
 
     fragment.appendChild(card);
 
@@ -1657,87 +1199,87 @@ function doLiuren() {
 // --- 五格姓名学 (Wuge) ---
 
 var WUGE_JUDGMENT = {
-    1:  { name: '太极之数', level: '大吉' },
-    2:  { name: '两仪之数', level: '凶' },
-    3:  { name: '三才之数', level: '大吉' },
-    4:  { name: '四象之数', level: '凶' },
-    5:  { name: '五行之数', level: '大吉' },
-    6:  { name: '六爻之数', level: '大吉' },
-    7:  { name: '七政之数', level: '大吉' },
-    8:  { name: '八卦之数', level: '大吉' },
-    9:  { name: '大成之数', level: '凶' },
-    10: { name: '终结之数', level: '凶' },
-    11: { name: '旱苗逢雨', level: '大吉' },
-    12: { name: '掘井无泉', level: '凶' },
-    13: { name: '春日牡丹', level: '大吉' },
-    14: { name: '破兆之数', level: '凶' },
-    15: { name: '福寿之数', level: '大吉' },
-    16: { name: '厚重之数', level: '大吉' },
-    17: { name: '刚强之数', level: '半吉' },
-    18: { name: '铁镜重磨', level: '半吉' },
-    19: { name: '多难之数', level: '凶' },
-    20: { name: '屋下藏金', level: '凶' },
-    21: { name: '明月中天', level: '大吉' },
-    22: { name: '秋草逢霜', level: '凶' },
-    23: { name: '壮丽之数', level: '大吉' },
-    24: { name: '掘藏得金', level: '大吉' },
-    25: { name: '资性英敏', level: '大吉' },
-    26: { name: '变怪之数', level: '凶' },
-    27: { name: '欲望无止', level: '凶' },
-    28: { name: '阔水浮萍', level: '凶' },
-    29: { name: '智谋之数', level: '半吉' },
-    30: { name: '非运之数', level: '凶' },
-    31: { name: '春日花开', level: '大吉' },
-    32: { name: '宝马金鞍', level: '大吉' },
-    33: { name: '旭日升天', level: '大吉' },
-    34: { name: '破家之数', level: '大凶' },
-    35: { name: '高楼望月', level: '大吉' },
-    36: { name: '波澜重叠', level: '凶' },
-    37: { name: '猛虎出林', level: '大吉' },
-    38: { name: '磨铁成针', level: '半吉' },
-    39: { name: '富贵荣华', level: '大吉' },
-    40: { name: '退安之数', level: '凶' },
-    41: { name: '有德之数', level: '大吉' },
-    42: { name: '寒蝉在柳', level: '凶' },
-    43: { name: '散财破产', level: '凶' },
-    44: { name: '烦闷之数', level: '凶' },
-    45: { name: '顺风之数', level: '大吉' },
-    46: { name: '浪里淘金', level: '凶' },
-    47: { name: '点石成金', level: '大吉' },
-    48: { name: '古松立鹤', level: '大吉' },
-    49: { name: '转变之数', level: '半吉' },
-    50: { name: '小舟入海', level: '凶' },
-    51: { name: '沉浮之数', level: '半吉' },
-    52: { name: '达眼之数', level: '大吉' },
-    53: { name: '曲卷难星', level: '凶' },
-    54: { name: '石上栽花', level: '凶' },
-    55: { name: '善恶之数', level: '凶' },
-    56: { name: '浪里行舟', level: '凶' },
-    57: { name: '日照春松', level: '大吉' },
-    58: { name: '晚行遇月', level: '半吉' },
-    59: { name: '寒蝉悲风', level: '凶' },
-    60: { name: '无谋之数', level: '凶' },
-    61: { name: '牡丹芙蓉', level: '大吉' },
-    62: { name: '衰败之数', level: '凶' },
-    63: { name: '舟归平海', level: '大吉' },
-    64: { name: '非命之数', level: '凶' },
-    65: { name: '巨流归海', level: '大吉' },
-    66: { name: '岩头步马', level: '凶' },
-    67: { name: '顺风通达', level: '大吉' },
-    68: { name: '顺风吹帆', level: '大吉' },
-    69: { name: '非业之数', level: '凶' },
-    70: { name: '残菊逢霜', level: '凶' },
-    71: { name: '石上金花', level: '半吉' },
-    72: { name: '劳苦之数', level: '凶' },
-    73: { name: '无勇之数', level: '半吉' },
-    74: { name: '残花经霜', level: '凶' },
-    75: { name: '退守之数', level: '凶' },
-    76: { name: '离散之数', level: '凶' },
-    77: { name: '半吉之数', level: '半吉' },
-    78: { name: '晚苦之数', level: '凶' },
-    79: { name: '云头望月', level: '凶' },
-    80: { name: '遁吉之数', level: '凶' },
-    81: { name: '万物回春', level: '大吉' }
+    1:  { name: '太极之数', level: '大吉', note: "太极像万事开头的一点，许多可能还合在一起。面对满桌计划，先选最想解决的一个问题，试出第一种做法。" },
+    2:  { name: '两仪之数', level: '凶', note: "两仪分出阴阳，差别随之显现。两个念头相持时，写下各自最看重的东西，看看能否在次序上调和。" },
+    3:  { name: '三才之数', level: '大吉', note: "天、地、人各有位置，一件事情也讲究时机、条件和人手。动工之前逐样核对，看看哪一项还得等一等。" },
+    4:  { name: '四象之数', level: '凶', note: "四象分呈，容易让人顾了一角又惦记另一角。给同时涌来的任务排个先后，先完成会影响其他人的那一件。" },
+    5:  { name: '五行之数', level: '大吉', note: "五行在相生相制中维持平衡。若某一方面占去了全部精力，不妨给睡眠、家人或独处重新腾一块地方。" },
+    6:  { name: '六爻之数', level: '大吉', note: "六爻由下往上累积，处在不同位置就有不同做法。把长目标分成几段，每一段只设一个能看见的完成标志。" },
+    7:  { name: '七政之数', level: '大吉', note: "七政借日月星辰各循轨道的景象说秩序。把经常忘记的小事固定到每周同一天，少靠临时想起来补救。" },
+    8:  { name: '八卦之数', level: '大吉', note: "八卦用有限的线条组合出多种景象。遇到老办法失灵，试着换一个观察角度，或把手头的工具重新组合。" },
+    9:  { name: '大成之数', level: '凶', note: "越接近大功告成，越容易松开最后一道把关。交付之前留出一段完整时间，换个人从头检查一遍。" },
+    10: { name: '终结之数', level: '凶', note: "终结让一个阶段有了边界。决定停下的事也值得好好收尾，把物品归还、约定交代清楚，再腾手做下一件。" },
+    11: { name: '旱苗逢雨', level: '大吉', note: "旱地里的幼苗最需要一场及时雨。有人伸手帮忙时，说清眼下最缺哪一点，让有限的帮助真正浇到根上。" },
+    12: { name: '掘井无泉', level: '凶', note: "井挖得很深却仍不见水，提醒人留意选址。继续加力之前，找熟悉情况的人核实最初的判断有没有偏差。" },
+    13: { name: '春日牡丹', level: '大吉', note: "牡丹在春日盛放，积攒许久的心血终于可供欣赏。挑一件满意的作品给人看，也听一听别人记住了什么。" },
+    14: { name: '破兆之数', level: '凶', note: "完整的东西出现一道细缝，正是检查受力处的机会。留意反复出错的环节，别只把每次的小差错补过去。" },
+    15: { name: '福寿之数', level: '大吉', note: "福寿二字寄托着人们对长久安稳的珍惜。把喜欢的日常安排成能持续的节奏，忙时也保留一点相聚的时间。" },
+    16: { name: '厚重之数', level: '大吉', note: "厚重让人联想到能承重的地基。答应长期照管一件事前，先给它留足时间，再约好自己不在时由谁接手。" },
+    17: { name: '刚强之数', level: '半吉', note: "刚强能撑住压力，也容易在转弯时用力过猛。坚持最在意的原则，做法上给对方提另一种方案的机会。" },
+    18: { name: '铁镜重磨', level: '半吉', note: "蒙尘的铁镜重新打磨，才照得清楚。拾起一项生疏的手艺时，先重做熟悉的基本练习，找回手感再加难度。" },
+    19: { name: '多难之数', level: '凶', note: "好几道难题挤在一起，容易让人一筹莫展。先找出其中互相牵连的两件，解决能替另一件松绑的那一件。" },
+    20: { name: '屋下藏金', level: '凶', note: "金子藏在屋下，近在脚边也可能毫无察觉。需要新资源时，先翻一遍旧资料和工具箱，看看手里已有多少。" },
+    21: { name: '明月中天', level: '大吉', note: "明月高悬，周围的路都被照亮。承担带头的角色时，把选择的理由和依据讲开，让同行的人也看得见方向。" },
+    22: { name: '秋草逢霜', level: '凶', note: "秋草遇霜，提醒人留意外界条件的改变。精力有限时，先照料最有必要保留的部分，把次要安排挪到以后。" },
+    23: { name: '壮丽之数', level: '大吉', note: "壮丽的景象能鼓起心气，也要靠许多细节支撑。把远大的构想画成一张草图，标出最先能动手做的地方。" },
+    24: { name: '掘藏得金', level: '大吉', note: "从埋藏处掘出有用之物，需要耐心也需要眼力。回看一次以往搁置的尝试，找找其中值得重新使用的经验。" },
+    25: { name: '资性英敏', level: '大吉', note: "领会得快是好事，容易略过中间的推理却是隐忧。学会新东西后试着教给别人，看能否把关键一步说清。" },
+    26: { name: '变怪之数', level: '凶', note: "事情突然变了样，原先的计划未必还适用。先核对究竟哪项条件发生变化，保留仍然有效的安排。" },
+    27: { name: '欲望无止', level: '凶', note: "愿望一个接着一个，满足的界线就会越退越远。开始之前写下怎样算够，达成时给自己一个安心停下的理由。" },
+    28: { name: '阔水浮萍', level: '凶', note: "水面辽阔，浮萍容易随波漂走。生活变化频繁时，固定一件能每天做到的小事，让自己在新地方也有熟悉的节奏。" },
+    29: { name: '智谋之数', level: '半吉', note: "智谋可贵之处在于看清不同走法的后果。比较两套方案时，把各自最怕出现的意外写出来，再问谁有能力应对。" },
+    30: { name: '非运之数', level: '凶', note: "有些起伏来自时机和环境，单靠努力难以左右。遇到计划落空，把能改进的步骤和偶然碰上的阻碍分开记录。" },
+    31: { name: '春日花开', level: '大吉', note: "花开有赖整个春天的积累。若几样准备已经齐备，可以挑个合适的场合，把练习已久的本领用在一件真事上。" },
+    32: { name: '宝马金鞍', level: '大吉', note: "好马配合身的鞍具，长处才能发挥。挑选工具、伙伴或岗位时，实际试一回，看看用起来是否顺手、相处是否自在。" },
+    33: { name: '旭日升天', level: '大吉', note: "朝阳升起，照亮的地方逐渐变多。刚获得关注时，把最拿手的一件事做扎实，给尚在学习的部分留足成长时间。" },
+    34: { name: '破家之数', level: '大凶', note: "这个旧称借家中失和提醒人留心共同生活的根基。遇到分歧，先查一查家务、照料和开销是否长期压在一人身上。" },
+    35: { name: '高楼望月', level: '大吉', note: "登高望月，眼前的遮挡少了，脚下的台阶却也远了。做长远打算时，回头看看从今天到目标之间还缺哪一级。" },
+    36: { name: '波澜重叠', level: '凶', note: "一波刚过又起一波，最耗人的是没有喘息的空当。应付接连到来的任务时，主动挪开一项能延期的安排。" },
+    37: { name: '猛虎出林', level: '大吉', note: "猛虎走出树林，力量从隐藏转为显露。轮到自己承担难事，可以明确表态愿意负责，也给同伴留下表达意见的空间。" },
+    38: { name: '磨铁成针', level: '半吉', note: "铁杵磨针，靠的是方向稳定、日复一日。给一项难学的本领安排短而固定的练习，每周留一份样本检查进步。" },
+    39: { name: '富贵荣华', level: '大吉', note: "荣华容易吸引目光，更值得想的是丰足能带来什么。手里有了余量，优先改善自己和家人每天都要面对的小麻烦。" },
+    40: { name: '退安之数', level: '凶', note: "退一步有时是为了找到能安顿自己的位置。若每次见面都在消耗彼此，先缩短相处时间，再商量舒服的距离。" },
+    41: { name: '有德之数', level: '大吉', note: "德行体现在没人提醒时也肯守约。把随口答应的一件小事记下来，能按时做完就做，做不到也提前告诉对方。" },
+    42: { name: '寒蝉在柳', level: '凶', note: "寒蝉栖在细柳上，落脚处容易随风摇动。临时的依靠可以解燃眉之急，同时也该另找一处更稳妥的支撑。" },
+    43: { name: '散财破产', level: '凶', note: "这个说法借钱财流散提醒人看清去向。把自动续费、闲置服务和替人垫付的款项列在一起，核实哪些还需要保留。" },
+    44: { name: '烦闷之数', level: '凶', note: "烦闷常把几个不同的心结揉成一团。找张纸写下最挂心的三件事，选一件能在今天得到明确答复的先去问。" },
+    45: { name: '顺风之数', level: '大吉', note: "顺风时走路省力，适合把先前费劲的环节向前推一推。记下是谁、什么条件帮了忙，方便以后再现这样的配合。" },
+    46: { name: '浪里淘金', level: '凶', note: "浪里淘金，要从大量泥沙中辨出少数有用的颗粒。面对纷杂的信息，先列筛选条件，再决定哪些值得继续细读。" },
+    47: { name: '点石成金', level: '大吉', note: "点石成金的妙处在于发现寻常材料的新用法。翻出一份旧作品，换个对象或场景，试试看还能替谁解决问题。" },
+    48: { name: '古松立鹤', level: '大吉', note: "古松扎根深，白鹤立得高。想保留独到的见解，先把基本功练牢，也给自己一点远离人群、独立思考的时间。" },
+    49: { name: '转变之数', level: '半吉', note: "转变往往同时带来新机会和旧习惯的牵扯。更换做法前，挑一小段时间让两种方式并行，亲自比较得失。" },
+    50: { name: '小舟入海', level: '凶', note: "小舟到了大海，原先熟悉的尺度全变了。进入更大的环境时，先摸清求助渠道和停靠地点，再往远处探索。" },
+    51: { name: '沉浮之数', level: '半吉', note: "水面有起有落，凭一次结果很难看出长势。把几次表现并排比较，留意哪些条件下更稳，哪些时候需要减轻负担。" },
+    52: { name: '达眼之数', level: '大吉', note: "眼光通达，贵在能从眼前望见后续的影响。作决定时多问一步，今天图了方便，会不会把麻烦留给明天接手的人。" },
+    53: { name: '曲卷难星', level: '凶', note: "曲折的路容易让人看不清远处的星光。遇到说法前后矛盾的事，顺着时间理清来龙去脉，别急着替空白处编答案。" },
+    54: { name: '石上栽花', level: '凶', note: "花种在石头上，再勤快浇水也难扎根。努力许久仍没起色，值得检查环境是否具备所需条件，必要时换个地方试。" },
+    55: { name: '善恶之数', level: '凶', note: "同一件事可能让一方受益，却给另一方添了难处。作出选择前，分别从两边想一遍，看看有没有更公平的做法。" },
+    56: { name: '浪里行舟', level: '凶', note: "浪中行舟，船头的方向要随水势细调。遇到突发变化时，先让一起做事的人知道当前最紧要的目标，免得各自用力。" },
+    57: { name: '日照春松', level: '大吉', note: "春日阳光落在常青的松树上，旧枝也能抽新芽。把已有的手艺带进一个新场合，看看还能长出怎样的兴趣。" },
+    58: { name: '晚行遇月', level: '半吉', note: "夜路走到一半，月光照见前方一段。迟来的提示也有价值，借它看清最近的路口，尚未照到的地方慢些走。" },
+    59: { name: '寒蝉悲风', level: '凶', note: "寒风里的蝉鸣容易显得孤单。想让别人听懂自己的难处，可以找个清静的时候，具体说说哪件事最需要有人分担。" },
+    60: { name: '无谋之数', level: '凶', note: "仓促行动容易漏掉关键准备。出发前用几分钟想清要带什么、谁能接应，以及遇到临时变动时怎样联系。" },
+    61: { name: '牡丹芙蓉', level: '大吉', note: "牡丹与芙蓉各有花期，姿态也不一样。与人合作时，看看谁擅长开场、谁擅长收尾，让两种长处都有用武之地。" },
+    62: { name: '衰败之数', level: '凶', note: "许多东西在长期缺少照料时慢慢失去作用。检查一件曾经很顺手、近来却常出问题的物品，衡量修理还是替换。" },
+    63: { name: '舟归平海', level: '大吉', note: "船从风浪中返回平静海面，适合整顿行装。忙完一阵后，把散落的记录归好，也留一天恢复平常的作息。" },
+    64: { name: '非命之数', level: '凶', note: "旧称里带着对意外的担忧。生活里总有无法安排的部分，给重要文件留个备份，给出行时间留点余地就很实际。" },
+    65: { name: '巨流归海', level: '大吉', note: "多条大河汇入海中，各有不同来路。整合众人的成果时，先对齐共同目标，保留每一份材料的来源和署名。" },
+    66: { name: '岩头步马', level: '凶', note: "马走在岩石边缘，一脚踩空就难转身。面对几乎没有余地的决定，找人陪你再查一遍条件，给自己留条退路。" },
+    67: { name: '顺风通达', level: '大吉', note: "风向合适，道路也通畅，正好打通平常难联系的两端。趁彼此都有空，把今后直接沟通的方式约定下来。" },
+    68: { name: '顺风吹帆', level: '大吉', note: "好风还得有帆来接，帆面也要转对方向。已有外部支持时，把所需材料和具体请求备好，别让机会只停在口头。" },
+    69: { name: '非业之数', level: '凶', note: "所做的事与擅长之处脱了节，时间就容易花得吃力。核对实际任务和当初约定，看看哪些职责值得重新分配。" },
+    70: { name: '残菊逢霜', level: '凶', note: "菊花到晚秋仍有余香，再经霜打就更需珍惜。事情接近尾声时，先保存最有价值的部分，别为追求齐全耗尽力气。" },
+    71: { name: '石上金花', level: '半吉', note: "岩石上的金花引人注目，扎根的地方却很窄。成果受人称赞时，也要检查支撑它的时间、人手和条件能否维持。" },
+    72: { name: '劳苦之数', level: '凶', note: "辛劳若总靠自己硬扛，很难看清哪些步骤可以省去。把一天的事情按耗时写下来，挑一件重复劳动试着简化。" },
+    73: { name: '无勇之数', level: '半吉', note: "犹豫有时源于还没试过第一步。选一个即使失败也能收拾的小场合，练习主动提一次要求，慢慢熟悉开口的感觉。" },
+    74: { name: '残花经霜', level: '凶', note: "残花又受一场霜，脆弱的时候尤其经不起反复折腾。给刚结束的事情留一点消化时间，不必马上接下同样重的任务。" },
+    75: { name: '退守之数', level: '凶', note: "退守讲究选对要保全的东西。暂时顾不过来时，先列出三项不能中断的日常责任，其他安排逐一协商延后。" },
+    76: { name: '离散之数', level: '凶', note: "各自走向不同的地方，容易留下无人接手的空缺。团队或住处有变动，把钥匙、资料和未完事项当面交接清楚。" },
+    77: { name: '半吉之数', level: '半吉', note: "一件事可以有一半合意，也有一半让人为难。把满意和存疑之处分开写，先争取解决那项最影响日常使用的问题。" },
+    78: { name: '晚苦之数', level: '凶', note: "前面安排得太满，辛苦容易集中到后半程。估算工期时把修改、整理和交接也算进去，给最后几天留一份余力。" },
+    79: { name: '云头望月', level: '凶', note: "隔着云层望月，轮廓时明时暗。若消息总来自转述，先找到最初的说法，等关键事实看得清楚再作判断。" },
+    80: { name: '遁吉之数', level: '凶', note: "隐退有时能避开无谓的消耗。离开一场反复拉扯的讨论前，把自己的意见和仍愿承担的责任交代清楚。" },
+    81: { name: '万物回春', level: '大吉', note: "万物回春，新芽常从旧根长出。重新开始时，挑一件过去做来顺手的小事恢复起来，让熟悉的节奏带出新的尝试。" }
  };
 
 /**
@@ -1845,15 +1387,15 @@ function calcSancai(wuge) {
         result.judgment = '弱·天生人，人克地';
         result.level = 2;
     } else if (WUXING_SHENG[d] === r && WUXING_SHENG[r] === t) {
-        result.judgment = '凶·逆克相生';
+        result.judgment = '凶·地生人，人生天';
         result.level = 1;
     } else {
         // 检查相克
         if (WUXING_KE[t] === r) {
-            result.judgment = '凶·天克人，运势受阻';
+            result.judgment = '凶·天克人';
             result.level = 1;
         } else if (WUXING_KE[r] === d) {
-            result.judgment = '弱·人克地，根基不稳';
+            result.judgment = '弱·人克地';
             result.level = 2;
         } else {
             result.judgment = '平·三才一般';
@@ -1868,7 +1410,7 @@ function calcSancai(wuge) {
  * 在命名结果中追加五格姓名学卡片
  */
 function renderWuge(nameResult, fragment) {
-    var wuge = calcWuge(nameResult);
+    var wuge = nameResult.wuge || calcWuge(nameResult);
 
     var card = document.createElement('div');
     card.className = 'wuge-card';
@@ -1878,6 +1420,17 @@ function renderWuge(nameResult, fragment) {
     cardTitle.textContent = '五格姓名学';
     card.appendChild(cardTitle);
 
+    const guide = document.createElement('p');
+    guide.className = 'notice';
+    guide.textContent = '下列名称和吉凶沿用传统数理表。可把每格当作一个观察角度，数字不决定性格、健康或命运。';
+    card.append(guide);
+    const sources = {
+        tian: '天格看姓氏，单姓加一，复姓合计。这里借指家庭与成长环境。',
+        ren: '人格取姓氏末字和名字首字的笔画之和，借指日常处事。',
+        di: '地格看名字笔画，单字名加一，借指学习与起步条件。',
+        zong: '总格合计全名笔画，借指长期积累和整体取向。',
+        wai: '外格由总格减人格再加一，单姓单名取二，借指与人相处。'
+    };
     var keys = ['tian', 'ren', 'di', 'zong', 'wai'];
     keys.forEach(function (k) {
         var g = wuge[k];
@@ -1906,6 +1459,10 @@ function renderWuge(nameResult, fragment) {
         row.appendChild(jud);
 
         card.appendChild(row);
+        const note = document.createElement('p');
+        note.className = 'number-note';
+        note.textContent = sources[k] + (g.raw === g.value ? '' : '实际数为 ' + g.raw + '，按本表上限 81 解读。') + j.note;
+        card.append(note);
     });
 
     // 三才配置
@@ -1921,6 +1478,20 @@ function renderWuge(nameResult, fragment) {
     scVal.textContent = sancai.config + ' ' + sancai.judgment;
     scRow.appendChild(scVal);
     card.appendChild(scRow);
+    const link = (from, to) => {
+        const a = from.wuxing, b = to.wuxing;
+        const relation = a === b ? '同属' + a + '，取步调一致之意' :
+            WUXING_SHENG[a] === b ? a + '生' + b + '，前者给后者支持' :
+            WUXING_SHENG[b] === a ? b + '生' + a + '，后者反过来滋养前者' :
+            WUXING_KE[a] === b ? a + '克' + b + '，前者约束后者' :
+            b + '克' + a + '，后者约束前者';
+        return from.name + '与' + to.name + relation + '。';
+    };
+    const scNote = document.createElement('p');
+    scNote.className = 'number-note';
+    scNote.textContent = '三才依次取天格、人格、地格的五行。' + link(wuge.tian, wuge.ren) +
+        link(wuge.ren, wuge.di) + '把家庭期待、自己的做法和眼下条件分别写下一句，看看哪两处能相互帮忙，哪一处还需要商量。';
+    card.append(scNote);
 
     fragment.appendChild(card);
 }
