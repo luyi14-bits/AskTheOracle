@@ -7,38 +7,98 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- [FIX F-06][FIX F-07] CSP: 移除 unsafe-inline（btn-share 已改用 CSS class）+ 移除 frame-ancestors（meta 标签不兼容） -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self';">
     <title>天问 · AskTheOracle</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/edition.css">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#0f0f0f">
+    <meta name="theme-color" content="#101c20">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
     <div id="app">
         <header>
-            <h1>天问</h1>
-            <p class="subtitle">心存疑问，掷爻问天</p>
-            <p class="header-watermark">⚠ 仅供娱乐 · luyi14-bits 全栈开源项目</p>
+            <div class="wordmark"><h1>天问</h1><span class="seal" aria-hidden="true">易</span></div>
+            <p id="today"></p>
+            <button id="btn-journal" class="link-button" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+                藏卦簿
+            </button>
         </header>
 
         <main id="main-stage">
-            <!-- 模式切换 -->
-            <div id="mode-tabs">
-                <button id="tab-tongqian" class="mode-tab active">铜钱掷爻</button>
+            <nav id="mode-tabs" aria-label="起卦方式">
+                <button id="tab-tongqian" class="mode-tab active" aria-pressed="true">铜钱掷爻</button>
+                <button id="tab-daily" class="mode-tab">每日一卦</button>
+                <button id="tab-lot" class="mode-tab">灵签</button>
                 <button id="tab-meihua" class="mode-tab">梅花易数</button>
+                <button id="tab-birth" class="mode-tab">生辰起卦</button>
                 <button id="tab-name" class="mode-tab">姓名起卦</button>
                 <button id="tab-jiaobei" class="mode-tab">掷筊问杯</button>
-                <button id="tab-liuren" class="mode-tab">掐指小六壬</button>
-            </div>
+                <button id="tab-liuren" class="mode-tab">小六壬</button>
+            </nav>
 
-            <!-- 卦象展示区 -->
-            <div id="gua-display">
-                <p class="placeholder">🎋 静心凝神，掷爻起卦</p>
+            <div id="ritual">
+                <svg id="compass" viewBox="-160 -160 320 320" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="brass" x2=".65" y2="1">
+                            <stop stop-color="#fff3c9"/><stop offset=".64" stop-color="#e6b978"/><stop offset="1" stop-color="#c08e4e"/>
+                        </linearGradient>
+                        <g id="marks" stroke="currentColor">
+                            <path d="M0 -144v10M0 -130v3"/>
+                            <path id="ticks" d="M0 -142v4" transform="rotate(5)"/>
+                            <use href="#ticks" transform="rotate(5)"/><use href="#ticks" transform="rotate(10)"/>
+                            <use href="#ticks" transform="rotate(15)"/><use href="#ticks" transform="rotate(20)"/>
+                            <use href="#ticks" transform="rotate(25)"/><use href="#ticks" transform="rotate(30)"/>
+                            <use href="#ticks" transform="rotate(35)"/>
+                        </g>
+                    </defs>
+                    <g fill="none" stroke="currentColor">
+                        <circle r="151" opacity=".42"/><circle r="145"/><circle r="132" opacity=".64"/>
+                        <circle r="78"/><circle r="72" opacity=".6"/>
+                    </g>
+                    <g transform="rotate(0)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
+                    <g transform="rotate(45)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
+                    <g transform="rotate(90)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
+                    <g transform="rotate(135)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
+                    <g transform="rotate(180)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
+                    <g transform="rotate(225)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
+                    <g transform="rotate(270)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
+                    <g transform="rotate(315)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
+                    <g transform="rotate(30)">
+                        <circle r="60" fill="#132f33" stroke="currentColor" stroke-width="1.5"/>
+                        <path fill="url(#brass)" d="M0 -60a60 60 0 0 0 0 120a30 30 0 0 0 0 -60a30 30 0 0 1 0 -60"/>
+                        <circle cy="-30" r="8.5" fill="url(#brass)"/><circle cy="30" r="8.5" fill="#132f33"/>
+                    </g>
+                </svg>
+                <div id="gua-display" aria-hidden="true"></div>
+                <h2 id="prompt">静心凝神，掷爻问天</h2>
+                <p id="hint">默念一件事，三枚铜钱连掷六次，得一卦。</p>
+            </div>
+            <div id="messages" role="status"></div>
+            <div id="daily-controls" class="hidden">
+                <button id="btn-daily-cast" class="btn-primary">查看今日一卦</button>
+            </div>
+            <div id="lot-controls" class="hidden">
+                <button id="btn-lot-cast" class="btn-primary">抽一支签</button>
+            </div>
+            <div id="birthday-controls" class="hidden">
+                <div class="calendar-switch">
+                    <label><input name="calendar" type="radio" value="solar" checked> 公历</label>
+                    <label><input name="calendar" type="radio" value="lunar"> 农历</label>
+                    <label id="leap-choice" hidden><input id="birth-leap" type="checkbox"> 闰月</label>
+                </div>
+                <div class="birth-input-row">
+                    <label class="birth-input-group">年<input id="birth-year" type="number" min="1900" max="2100" placeholder="1990"></label>
+                    <label class="birth-input-group">月<input id="birth-month" type="number" min="1" max="12" placeholder="1"></label>
+                    <label class="birth-input-group">日<input id="birth-day" type="number" min="1" max="31" placeholder="1"></label>
+                    <label class="birth-input-group">时<input id="birth-hour" type="number" min="0" max="23" placeholder="0–23"></label>
+                </div>
+                <button id="btn-birth-cast" class="btn-primary">生辰起卦</button>
             </div>
 
             <!-- 铜钱操作区 -->
@@ -63,8 +123,8 @@
                     </div>
                 </div>
                 <div class="meihua-btn-row">
-                    <button id="btn-meihua-random" class="btn-aux">🎲 随机数字</button>
-                    <button id="btn-meihua-time" class="btn-aux">🕐 用当前时间</button>
+                    <button id="btn-meihua-random" class="btn-aux">随机起卦</button>
+                    <button id="btn-meihua-time" class="btn-aux">按现在起卦</button>
                 </div>
                 <button id="btn-meihua-cast" class="btn-primary">起卦</button>
             </div>
@@ -72,10 +132,10 @@
             <!-- 姓名起卦区 -->
             <div id="name-controls" class="hidden">
                 <div class="name-input-row">
-                    <input type="text" id="input-name" placeholder="请输入姓名（如：诸葛亮）" maxlength="10">
+                    <input type="text" id="input-name" aria-label="姓名" autocomplete="off" placeholder="请输入姓名（如：诸葛亮）" maxlength="10">
                 </div>
                 <button id="btn-name-cast" class="btn-primary">起卦</button>
-                <button id="btn-toggle-cross" class="btn-aux">交叉分析</button>
+                <button aria-expanded="false" aria-controls="birth-controls" id="btn-toggle-cross" class="btn-aux">交叉分析</button>
                 <div id="birth-controls" class="hidden">
                     <div class="birth-input-row">
                         <div class="birth-input-group">
@@ -101,9 +161,6 @@
 
             <!-- 掷筊问杯区 -->
             <div id="jiaobei-controls" class="hidden">
-                <div id="jiaobei-display">
-                    <p class="placeholder">🙏 掷筊问杯，诚心则灵</p>
-                </div>
                 <button id="btn-jiaobei" class="btn-primary">掷杯</button>
             </div>
 
@@ -162,29 +219,40 @@
             </div>
 
             <!-- 结果区 -->
-            <div id="result" class="hidden">
+            <section id="result" class="hidden" tabindex="-1" aria-labelledby="gua-name">
                 <div id="gua-name"></div>
                 <div id="gua-symbol"></div>
                 <div id="gua-interpretation"></div>
-                <button id="btn-share" class="btn-aux btn-share">📤 分享卦象</button>
-            </div>
+                <div class="action-row">
+                    <button id="btn-save" class="btn-aux">收藏卦象</button>
+                    <button id="btn-share" class="btn-aux">保存为图片</button>
+                    <button id="btn-reset" class="btn-aux">重新起卦</button>
+                </div>
+                <p class="notice" id="save-status" role="status"></p>
+            </section>
         </main>
 
         <footer>
-            <p>天问 · AskTheOracle</p>
-            <p class="footer-disclaimer">⚠ 仅供娱乐，不构成人生决策依据</p>
+            <span id="offline-status" role="status"></span>
+            <span>仅供娱乐，请勿据此作出人生决策</span>
+            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.9.0 · 源码</a>
         </footer>
     </div>
-
+    <dialog id="journal" aria-labelledby="journal-title">
+        <div class="dialog-head">
+            <h2 id="journal-title">藏卦簿</h2>
+            <button id="btn-close" class="link-button">关闭</button>
+        </div>
+        <p class="notice">只保存你主动收藏的日期、方式和卦签，不保存输入的姓名与生辰。最多留存 30 条，仅在本机可见。</p>
+        <div id="journal-list"></div>
+        <p id="journal-status" role="status"></p>
+        <button id="btn-clear" class="link-button">清空收藏</button>
+    </dialog>
     <script src="js/gua-data.js"></script>
     <script src="js/plain-data.js"></script>
     <script src="js/stroke-data.js"></script>
     <script src="js/animation.js"></script>
+    <script src="js/journal.js"></script>
     <script src="js/app.js"></script>
-    <script>
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js').catch(function () {});
-    }
-    </script>
 </body>
 </html>

@@ -5,18 +5,19 @@
  * Licensed under GNU AGPL v3.0
  */
 
-// --- 农历转换模块 (内嵌简化版) ---
+// --- 农历转换模块 ---
 
 var LunarCalendar = (function () {
-    /* 农历年信息编码 (1900-2100)
-     * 每个值16位: bit0-3=闰月(0=无闰月), bit4-15=每月大小(1=30天,0=29天, bit4=正月)
-     * 数据来源: 香港天文台农历数据
+    /* 农历年 1900–2100。低四位为闰月序号，bit15 至 bit4 对应正月至腊月，
+     * bit16 为闰月大小。1 表示 30 天，0 表示 29 天。
+     * 1901–2100 年公历日期按香港天文台《公历与农历对照表》校核。
+     * https://www.hko.gov.hk/tc/gts/time/conversion.htm
      */
     var LUNAR_YEAR_INFO = [
         0x04bd8, 0x04ae0, 0x0a570, 0x054d5, 0x0d260, 0x0d950, 0x16554, 0x056a0, 0x09ad0, 0x055d2,
         0x04ae0, 0x0a5b6, 0x0a4d0, 0x0d250, 0x1d255, 0x0b540, 0x0d6a0, 0x0ada2, 0x095b0, 0x14977,
         0x04970, 0x0a4b0, 0x0b4b5, 0x06a50, 0x06d40, 0x1ab54, 0x02b60, 0x09570, 0x052f2, 0x04970,
-        0x06566, 0x0d4a0, 0x0ea50, 0x06e95, 0x05ad0, 0x02b60, 0x186e3, 0x092e0, 0x1c8d7, 0x0c950,
+        0x06566, 0x0d4a0, 0x0ea50, 0x16a95, 0x05ad0, 0x02b60, 0x186e3, 0x092e0, 0x1c8d7, 0x0c950,
         0x0d4a0, 0x1d8a6, 0x0b550, 0x056a0, 0x1a5b4, 0x025d0, 0x092d0, 0x0d2b2, 0x0a950, 0x0b557,
         0x06ca0, 0x0b550, 0x15355, 0x04da0, 0x0a5b0, 0x14573, 0x052b0, 0x0a9a8, 0x0e950, 0x06aa0,
         0x0aea6, 0x0ab50, 0x04b60, 0x0aae4, 0x0a570, 0x05260, 0x0f263, 0x0d950, 0x05b57, 0x056a0,
@@ -28,137 +29,73 @@ var LunarCalendar = (function () {
         0x07954, 0x06aa0, 0x0ad50, 0x05b52, 0x04b60, 0x0a6e6, 0x0a4e0, 0x0d260, 0x0ea65, 0x0d530,
         0x05aa0, 0x076a3, 0x096d0, 0x04afb, 0x04ad0, 0x0a4d0, 0x1d0b6, 0x0d250, 0x0d520, 0x0dd45,
         0x0b5a0, 0x056d0, 0x055b2, 0x049b0, 0x0a577, 0x0a4b0, 0x0aa50, 0x1b255, 0x06d20, 0x0ada0,
-        0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06b20, 0x1a6c4, 0x0aae0,
-        0x0a2e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4,
+        0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06aa0, 0x1a6c4, 0x0aae0,
+        0x092e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4,
         0x052d0, 0x0a9b8, 0x0a950, 0x0b4a0, 0x0b6a6, 0x0ad50, 0x055a0, 0x0aba4, 0x0a5b0, 0x052b0,
         0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160,
-        0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a4d0, 0x0d150, 0x0f252,
+        0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a2d0, 0x0d150, 0x0f252,
         0x0d520
     ];
 
-    var BASE_YEAR = 1900;
-    var BASE_YEAR_DAYS_OFFSET = 49; // days from 1900-01-01 to 1900-01-31 (lunar 1900-01-01)
+    const BASE_YEAR = 1900;
+    const EPOCH = Date.UTC(BASE_YEAR, 0, 31); // 庚子年正月初一
+    const DAY_MS = 86400000;
 
-    function daysInMonth(year, month) {
-        if (month === 2) {
-            return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28;
-        }
-        var m31 = [1, 3, 5, 7, 8, 10, 12];
-        for (var i = 0; i < m31.length; i++) {
-            if (m31[i] === month) return 31;
-        }
-        return 30;
+    function lunarMonthDays(year, month, isLeap = false) {
+        if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return 0;
+        const info = LUNAR_YEAR_INFO[year - BASE_YEAR];
+        if (info === undefined || (isLeap && (info & 15) !== month)) return 0;
+        return (info & (isLeap ? 0x10000 : 0x10000 >> month)) ? 30 : 29;
     }
 
-    function solarDaysFromBase(year, month, day) {
-        var days = 0;
-        for (var y = BASE_YEAR; y < year; y++) {
-            days += (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
-        }
-        for (var m = 1; m < month; m++) {
-            days += daysInMonth(year, m);
-        }
-        days += day - 1;
-        return days;
-    }
-
-    function getLunarYearDays(lunarYearIndex) {
-        var info = LUNAR_YEAR_INFO[lunarYearIndex];
-        var days = 0;
-        for (var m = 0; m < 12; m++) {
-            days += (info & (0x8000 >> (m + 4))) ? 30 : 29;
-        }
-        var leap = info & 0xf;
-        if (leap > 0) {
-            days += (info & (0x10000 >> leap)) ? 30 : 29;
-        }
-        return days;
-    }
-
-    function getLunarMonthsArray(lunarYearIndex) {
-        var info = LUNAR_YEAR_INFO[lunarYearIndex];
-        var leap = info & 0xf;
-        var months = [];
-        for (var m = 1; m <= 12; m++) {
-            months.push({ month: m, isLeap: false, days: (info & (0x8000 >> (m + 4))) ? 30 : 29 });
-            if (leap === m) {
-                months.push({ month: m, isLeap: true, days: (info & (0x10000 >> m)) ? 30 : 29 });
+    // 年长和月长使用同一张表，保证闰月和年界不会逐年漂移。
+    const years = LUNAR_YEAR_INFO.map((info, index) => {
+        const year = BASE_YEAR + index;
+        const months = [];
+        for (let month = 1; month <= 12; month++) {
+            months.push({ month, isLeap: false, days: lunarMonthDays(year, month) });
+            if ((info & 15) === month) {
+                months.push({ month, isLeap: true, days: lunarMonthDays(year, month, true) });
             }
         }
-        return months;
+        return { months, days: months.reduce((sum, item) => sum + item.days, 0) };
+    });
+
+    function lunarDate(lunarYear, lunarMonth, lunarDay, isLeap) {
+        const yearZhiNum = (lunarYear - 4) % 12 + 1; // 子=1，亥=12
+        return { lunarYear, lunarMonth, lunarDay, isLeap, yearZhiNum };
     }
 
-    /**
-     * 公历转农历
-     * @returns {{ lunarYear: number, lunarMonth: number, lunarDay: number, isLeap: boolean, yearZhiNum: number }}
-     *   yearZhiNum: 1=子,2=丑,...,12=亥
-     */
+    function fromLunar(year, month, day, isLeap = false) {
+        if (!Number.isInteger(day) || day < 1 || day > lunarMonthDays(year, month, isLeap)) return null;
+        return lunarDate(year, month, day, isLeap);
+    }
+
     function solarToLunar(year, month, day) {
-        var solarDays = solarDaysFromBase(year, month, day);
-        if (solarDays < 0) {
-            // before 1900, fallback approximate
-            var yz = ((year - 4) % 12 + 12) % 12;
-            // 【FIX A1】yz+1 替代 yz===0?12:yz，确保子年返回1而非12
-            return { lunarYear: year, lunarMonth: month, lunarDay: day, isLeap: false, yearZhiNum: yz + 1 };
+        if (![year, month, day].every(Number.isInteger) || year < BASE_YEAR || year > 2100 ||
+            month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) {
+            return null;
         }
-
-        var lunarDaysOffset = solarDays + BASE_YEAR_DAYS_OFFSET;
-        var lunarYearIdx = 0;
-        var lunarYear = BASE_YEAR;
-        var yearDays;
-        while (lunarYearIdx < LUNAR_YEAR_INFO.length) {
-            yearDays = getLunarYearDays(lunarYearIdx);
-            if (lunarDaysOffset < yearDays) break;
-            lunarDaysOffset -= yearDays;
-            lunarYearIdx++;
-            lunarYear++;
+        // 只对日期做差，避免本地夏令时造成不足整天的偏移。
+        let offset = (Date.UTC(year, month - 1, day) - EPOCH) / DAY_MS;
+        if (offset < 0) return lunarDate(1899, 12, day, false); // 1900-01-01 即己亥年腊月初一
+        let index = 0;
+        while (offset >= years[index].days) {
+            offset -= years[index++].days;
         }
-
-        if (lunarYearIdx >= LUNAR_YEAR_INFO.length) {
-            // beyond 2100, fallback
-            var yz2 = ((year - 4) % 12 + 12) % 12;
-            // 【FIX A1】yz+1 替代 yz===0?12:yz
-            return { lunarYear: year, lunarMonth: month, lunarDay: day, isLeap: false, yearZhiNum: yz2 + 1 };
+        for (const item of years[index].months) {
+            if (offset < item.days) return lunarDate(BASE_YEAR + index, item.month, offset + 1, item.isLeap);
+            offset -= item.days;
         }
-
-        var months = getLunarMonthsArray(lunarYearIdx);
-        var lunarMonth = 0;
-        var lunarDay = 0;
-        var isLeap = false;
-        for (var i = 0; i < months.length; i++) {
-            if (lunarDaysOffset < months[i].days) {
-                lunarMonth = months[i].month;
-                lunarDay = lunarDaysOffset + 1;
-                isLeap = months[i].isLeap;
-                break;
-            }
-            lunarDaysOffset -= months[i].days;
-        }
-
-        var yz = ((lunarYear - 4) % 12 + 12) % 12;
-        return {
-            lunarYear: lunarYear,
-            lunarMonth: lunarMonth,
-            lunarDay: lunarDay,
-            isLeap: isLeap,
-            // 【FIX A1】yz+1 替代 yz===0?12:yz
-            yearZhiNum: yz + 1
-        };
+        return null;
     }
 
-    /**
-     * 小时转时辰编号
-     * @returns 1=子时(23-1),2=丑时(1-3),...,12=亥时(21-23)
-     */
     function hourToShift(hour) {
-        var h = Math.floor((hour + 1) / 2) % 12;
-        return h === 0 ? 12 : h;
+        if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+        return Math.floor((hour + 1) / 2) % 12 + 1; // 23、0 点为子时，1、2 点为丑时
     }
 
-    return {
-        solarToLunar: solarToLunar,
-        hourToShift: hourToShift
-    };
+    return { solarToLunar, fromLunar, lunarMonthDays, hourToShift };
 })();
 
 var YAO_LABELS = ["初", "二", "三", "四", "五", "上"];
@@ -179,13 +116,6 @@ var WUXING_SHENG = { '木':'火','火':'土','土':'金','金':'水','水':'木'
 var WUXING_KE   = { '木':'土','土':'水','水':'火','火':'金','金':'木' };
 
 var currentMode = 'tongqian';
-var savedTongqianResult = null;
-var savedMeihuaResult = null;
-var savedNameResult = null;
-var savedJiaobeiResult = null;
-var savedCrossResult = null;
-var savedLiurenResult = null;
-var savedLiurenSolarResult = null;
 var currentLiurenSubMode = 'lunar';
 var isCrossModeActive = false;
 
@@ -201,6 +131,7 @@ var CROSS_FATE = {
 
 // [FIX B3] COMPOUND_SURNAMES 去重：移除 司马/宇文/慕容/诸葛/欧阳/梁丘 重复条目
 var COMPOUND_SURNAMES = {
+    '歐陽':1,'司馬':1,'諸葛':1,
     '欧阳':1,'司马':1,'上官':1,'诸葛':1,'夏侯':1,'慕容':1,'宇文':1,
     '端木':1,'皇甫':1,'令狐':1,'尉迟':1,'公孙':1,'长孙':1,'轩辕':1,
     '申屠':1,'独孤':1,'司徒':1,'司空':1,'司寇':1,'鲜于':1,
@@ -230,19 +161,30 @@ function castJiaoBei() {
     }
 }
 
+// 数据表先写上卦、后写下卦，每组三爻从下往上。掷爻和爻辞则从初爻排到上爻。
+// 两种顺序之间只交换前后三位，互卦和变爻始终按实际爻序计算。
+function swapTrigrams(bits) {
+    return bits.slice(3) + bits.slice(0, 3);
+}
+
+function guaToYaoLines(gua, dongYao = 0) {
+    return swapTrigrams(gua.binary).split('').map((bit, i) => ({
+        value: Number(bit), type: bit === '1' ? 'yang' : 'yin', changing: i + 1 === dongYao
+    }));
+}
+
 function findGua(yaoLines) {
-    const binary = yaoLines.map(y => y.value).join('');
-    return GUA_BY_BINARY[binary] || null;
+    const bits = yaoLines.map(y => y.value).join('');
+    return GUA_BY_BINARY[swapTrigrams(bits)] || null;
 }
 
 function getBianGua(benGua, yaoLines) {
-    const changingIndices = [];
-    const newBinary = yaoLines.map((y, i) => {
-        if (y.changing) { changingIndices.push(i); return 1 - y.value; }
+    const indices = [];
+    const bits = yaoLines.map((y, i) => {
+        if (y.changing) { indices.push(i); return 1 - y.value; }
         return y.value;
     }).join('');
-    if (changingIndices.length === 0) return { gua: null, indices: [] };
-    return { gua: GUA_BY_BINARY[newBinary], indices: changingIndices };
+    return { gua: indices.length ? GUA_BY_BINARY[swapTrigrams(bits)] : null, indices };
 }
 
 function getInterpretationFocus(benGua, bianGua, changingIndices) {
@@ -323,7 +265,7 @@ function appendPlainCard(fragment, gua) {
     if (!text) return;
     var card = document.createElement('div');
     card.className = 'plain-card';
-    card.textContent = '💬 ' + text;
+    card.textContent = text;
     fragment.appendChild(card);
 }
 
@@ -371,315 +313,332 @@ function playChangingSound() {
     } catch(e) { console.warn('[audio] playChangingSound failed:', e); }
 }
 
-// --- 分享卡片 ---
+// 每个子模式独立保留本页结果。输入内容仅留在内存中。
+const readings = new Map();
+const elById = id => document.getElementById(id);
+const symbols = '子丑寅卯辰巳午未申酉戌亥';
+const modeInfo = {
+    tongqian: ['controls', '静心凝神，掷爻问天', '默念一件事，三枚铜钱连掷六次，得一卦。'],
+    daily: ['daily-controls', '一日一卦', '按本地日期取卦，今天再次打开，仍是同一卦。'],
+    lot: ['lot-controls', '心有所问，抽签一支', '每支签对应一卦，六十四签中随机抽取。'],
+    meihua: ['meihua-controls', '梅花易数', '输入三个 1 到 9999 之间的整数，也可按时间起卦。'],
+    birth: ['birthday-controls', '生辰起卦', '选择公历或农历，按出生时的当地钟点填写，小时为 0 到 23。'],
+    name: ['name-controls', '姓名起卦', '输入中文姓名，查看笔画和五格。也可合参公历生辰。'],
+    jiaobei: ['jiaobei-controls', '掷筊问杯', '连掷六次，从初爻到上爻，记录每一次杯象。'],
+    liuren: ['liuren-controls', '掐指小六壬', '按月、日、时三步推算。农历时辰编号从子时 1 到亥时 12。']
+};
+let castingToken = 0;
+let visibleReading = null;
 
-function generateShareCard(result, mode) {
-    try {
-        var canvas = document.createElement('canvas');
-        canvas.width = 600;
-        canvas.height = 800;
-        var ctx = canvas.getContext('2d');
-
-        ctx.fillStyle = '#0f0f0f';
-        ctx.fillRect(0, 0, 600, 800);
-
-        ctx.strokeStyle = '#c9a94e';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(10, 10, 580, 780);
-
-        ctx.fillStyle = '#f0d060';
-        ctx.font = '32px serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(result.benGua.name + ' ' + result.benGua.symbol, 300, 80);
-
-        ctx.font = '64px serif';
-        ctx.fillText(result.benGua.symbol, 300, 180);
-
-        ctx.fillStyle = '#e0d6c2';
-        ctx.font = '18px serif';
-        wrapText(ctx, result.benGua.judgement, 40, 230, 520, 28);
-
-        var yPos = 290;
-        ctx.font = '16px serif';
-        if (result.yaoLines) {
-            for (var i = 5; i >= 0; i--) {
-                var label = result.yaoLines[i].changing ? '⚡ ' : '';
-                ctx.fillStyle = result.yaoLines[i].changing ? '#c9a94e' : '#e0d6c2';
-                ctx.textAlign = 'left';
-                ctx.fillText(label + result.benGua.lines[i], 40, yPos);
-                yPos += 26;
-            }
-        }
-
-        if (result.bianGua) {
-            yPos += 12;
-            ctx.fillStyle = '#c9a94e';
-            ctx.font = '18px serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('→ 变卦：' + result.bianGua.name + ' ' + result.bianGua.symbol, 40, yPos);
-            yPos += 26;
-            ctx.fillStyle = '#e0d6c2';
-            ctx.font = '16px serif';
-            ctx.fillText(result.bianGua.judgement, 40, yPos);
-        }
-
-        ctx.fillStyle = 'rgba(201, 169, 78, 0.07)';
-        ctx.font = 'bold 72px serif';
-        ctx.textAlign = 'center';
-        ctx.save();
-        ctx.translate(300, 390);
-        ctx.rotate(-0.4);
-        ctx.fillText('仅供娱乐', 0, -30);
-        ctx.fillText('luyi14-bits', 0, 40);
-        ctx.restore();
-
-        ctx.fillStyle = 'rgba(201, 169, 78, 0.4)';
-        ctx.font = '14px serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('天问 · AskTheOracle', 300, 770);
-
-        ctx.fillStyle = 'rgba(201, 169, 78, 0.15)';
-        ctx.font = '12px serif';
-        ctx.fillText('本工具仅供娱乐，结果请勿作为人生决策依据', 300, 755);
-
-        canvas.toBlob(function(blob) {
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = result.benGua.name.replace(/[^一-龥]/g, '') + '_天问.png';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-        });
-    } catch(e) { console.warn('[share] Canvas share failed:', e); }
+function readingKey() {
+    if (currentMode === 'name' && isCrossModeActive) return 'cross';
+    if (currentMode === 'liuren' && currentLiurenSubMode === 'solar') return 'solar';
+    return currentMode;
 }
 
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-    var chars = text.split('');
-    var line = '';
-    var lineY = y;
-    for (var i = 0; i < chars.length; i++) {
-        var testLine = line + chars[i];
-        if (ctx.measureText(testLine).width > maxWidth && i > 0) {
-            ctx.fillText(line, x, lineY);
-            line = chars[i];
-            lineY += lineHeight;
+function refreshDate() {
+    const now = new Date();
+    elById('today').textContent = now.toLocaleDateString('zh-CN', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+    });
+    const daily = readings.get('daily');
+    if (daily && daily.castDate !== Journal.day(now)) {
+        readings.delete('daily');
+        if (currentMode === 'daily') clearStage();
+    }
+}
+
+function clearStage() {
+    visibleReading = null;
+    const display = elById('gua-display');
+    display.replaceChildren();
+    display.className = '';
+    elById('result').classList.add('hidden');
+    for (const id of ['gua-name', 'gua-symbol', 'gua-interpretation', 'save-status', 'messages']) {
+        elById(id).replaceChildren();
+    }
+    elById('prompt').textContent = modeInfo[currentMode][1];
+    elById('hint').textContent = readingKey() === 'solar'
+        ? '填写当地公历时间，自动换算农历日期和时辰。' : modeInfo[currentMode][2];
+}
+
+function showReading(key, result, restore = false) {
+    if (!result.castDate) result.castDate = Journal.day();
+    readings.set(key, result);
+    if (key !== readingKey()) return;
+    clearStage();
+    visibleReading = { key, result };
+    const display = elById('gua-display');
+    const section = elById('result');
+    const heading = elById('gua-name');
+    if (key === 'solar' || key === 'liuren') {
+        Animation.animateLiuren(display, result);
+        renderLiurenResult(result);
+    } else if (result.upper) {
+        display.className = 'meihua-mode';
+        for (const trigram of [result.upper, result.lower]) {
+            const symbol = document.createElement('span');
+            symbol.className = 'meihua-trigram';
+            symbol.textContent = trigram.symbol;
+            display.append(symbol);
+        }
+        if (key === 'cross') renderCrossResult(result);
+        else if (key === 'name') renderNameResult(result);
+        else renderMeihuaResult(result);
+        if (key === 'birth') {
+            const l = result.lunar;
+            const origin = document.createElement('p');
+            origin.className = 'stroke-detail';
+            origin.textContent = '农历' + l.lunarYear + '年' + (l.isLeap ? '闰' : '') +
+                l.lunarMonth + '月' + l.lunarDay + '日 · ' + symbols[result.shichen - 1] + '时';
+            elById('gua-interpretation').prepend(origin);
+        }
+    } else {
+        if (result.cups) {
+            display.className = 'cups';
+            result.cups.forEach(cup => Animation.animateJiaobei(display, cup));
         } else {
-            line = testLine;
+            result.yaoLines.forEach(line => Animation.drawGua(display, line));
         }
+        renderResult(result);
+        if (key === 'lot') heading.prepend('第' + result.benGua.id + '签 · ');
+        if (key === 'daily') heading.prepend('今日 · ');
     }
-    ctx.fillText(line, x, lineY);
+    elById('prompt').textContent = heading.textContent;
+    if (key === 'daily') elById('hint').textContent = result.castDate + ' · 一日一卦';
+    if (key === 'lot') elById('hint').textContent = result.benGua.judgement;
+    section.classList.remove('hidden');
+    if (!restore) {
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: 'start' });
+    }
 }
 
-document.addEventListener("DOMContentLoaded", function () {
-    var btnCast = document.getElementById("btn-cast");
-    var resultDiv = document.getElementById("result");
-    var guaDisplay = document.getElementById("gua-display");
-    var tabTongqian = document.getElementById('tab-tongqian');
-    var tabMeihua = document.getElementById('tab-meihua');
-    var tabName = document.getElementById('tab-name');
-    var tabJiaobei = document.getElementById('tab-jiaobei');
-    var tabLiuren = document.getElementById('tab-liuren');
-    var btnMeihuaCast = document.getElementById('btn-meihua-cast');
-    var btnRandom = document.getElementById('btn-meihua-random');
-    var btnTime = document.getElementById('btn-meihua-time');
-    var btnCrossCast = document.getElementById('btn-cross-cast');
-    var btnLiuren = document.getElementById('btn-liuren-cast');
-    var isCasting = false;
-    var isJiaobeiCasting = false;
+function restoreReading() {
+    const key = readingKey();
+    const result = readings.get(key);
+    if (result) showReading(key, result, true);
+    else clearStage();
+}
 
-    btnCast.addEventListener("click", async function () {
-        if (isCasting) return;
-        isCasting = true;
-        btnCast.disabled = true;
-        btnCast.textContent = "起卦中…";
+function switchMode(mode) {
+    if (!Object.hasOwn(modeInfo, mode)) return;
+    castingToken++;
+    currentMode = mode;
+    for (const [id, [controls]] of Object.entries(modeInfo)) {
+        const tab = elById('tab-' + id);
+        tab.classList.toggle('active', mode === id);
+        tab.setAttribute('aria-pressed', String(mode === id));
+        elById(controls).classList.toggle('hidden', mode !== id);
+    }
+    elById('app').dataset.mode = mode;
+    elById('liuren-tab-lunar').setAttribute('aria-pressed', String(currentLiurenSubMode === 'lunar'));
+    elById('liuren-tab-solar').setAttribute('aria-pressed', String(currentLiurenSubMode === 'solar'));
+    elById('btn-cast').disabled = elById('btn-jiaobei').disabled = false;
+    elById('btn-cast').textContent = readings.has('tongqian') ? '再掷一卦' : '掷爻起卦';
+    elById('btn-jiaobei').textContent = readings.has('jiaobei') ? '再掷一卦' : '掷杯';
+    refreshDate();
+    restoreReading();
+}
 
-        document.querySelectorAll('#gua-display .yao, #gua-display .coin-flip').forEach(function (el) { el.remove(); });
-        var placeholder = guaDisplay.querySelector('.placeholder');
-        if (placeholder) placeholder.style.display = 'none';
+function castFromLines(key, yaoLines, cups) {
+    const benGua = findGua(yaoLines);
+    const { gua: bianGua, indices: changingIndices } = getBianGua(benGua, yaoLines);
+    const focus = getInterpretationFocus(benGua, bianGua, changingIndices);
+    showReading(key, { benGua, bianGua, changingIndices, focus, yaoLines, cups });
+}
 
-        resultDiv.classList.add('hidden');
-
-        const yaoLines = [];
+async function animatedCast(key, button) {
+    const token = ++castingToken;
+    const cups = key === 'jiaobei' ? [] : null;
+    const lines = [];
+    const display = elById('gua-display');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    clearStage();
+    button.disabled = true;
+    if (cups) display.className = 'cups';
+    try {
         for (let i = 0; i < 6; i++) {
-            const yao = castOnce();
-            yaoLines.push(yao);
-            Animation.animateCoinFlip(guaDisplay, yao);
-            playCastSound();
-            if (yao.changing) {
-                setTimeout(playChangingSound, 200);
-            }
-            await new Promise(function (r) { setTimeout(r, 500); });
-        }
-
-        const benGua = findGua(yaoLines);
-        const bianGuaResult = getBianGua(benGua, yaoLines);
-        const focus = getInterpretationFocus(benGua, bianGuaResult.gua, bianGuaResult.indices);
-
-        const result = {
-            benGua,
-            bianGua: bianGuaResult.gua,
-            changingIndices: bianGuaResult.indices,
-            focus,
-            yaoLines
-        };
-        savedTongqianResult = result;
-
-        renderResult(result);
-        resultDiv.classList.remove('hidden');
-
-        btnCast.disabled = false;
-        btnCast.textContent = "再掷一卦";
-        isCasting = false;
-    });
-
-    tabTongqian.addEventListener('click', function () { if (!isJiaobeiCasting) switchMode('tongqian'); });
-    tabMeihua.addEventListener('click', function () { if (!isJiaobeiCasting) switchMode('meihua'); });
-    tabName.addEventListener('click', function () { if (!isJiaobeiCasting) switchMode('name'); });
-    tabJiaobei.addEventListener('click', function () { if (!isJiaobeiCasting) switchMode('jiaobei'); });
-    if (tabLiuren) {
-        tabLiuren.addEventListener('click', function () { if (!isJiaobeiCasting) switchMode('liuren'); });
-    }
-
-    btnMeihuaCast.addEventListener('click', doMeihuaCast);
-
-    btnRandom.addEventListener('click', function () {
-        var n1 = Math.floor(Math.random() * 999) + 1;
-        var n2 = Math.floor(Math.random() * 999) + 1;
-        var n3 = Math.floor(Math.random() * 999) + 1;
-        document.getElementById('input-num1').value = n1;
-        document.getElementById('input-num2').value = n2;
-        document.getElementById('input-num3').value = n3;
-        document.querySelectorAll('.meihua-input-group input').forEach(function (inp) { inp.classList.remove('error'); });
-        doMeihuaCast();
-    });
-
-    btnTime.addEventListener('click', function () {
-        var now = new Date();
-        var year = now.getFullYear();
-        var month = now.getMonth() + 1;
-        var day = now.getDate();
-        var hour = now.getHours();
-        var shichen = Math.floor((hour + 1) / 2) % 12 || 12;
-
-        var n1 = (year + month + day) % 8;
-        var n2 = (year + month + day + shichen) % 8;
-        var n3 = (year + month + day + shichen) % 6;
-
-        document.getElementById('input-num1').value = n1 === 0 ? 8 : n1;
-        document.getElementById('input-num2').value = n2 === 0 ? 8 : n2;
-        document.getElementById('input-num3').value = n3 === 0 ? 6 : n3;
-        document.querySelectorAll('.meihua-input-group input').forEach(function (inp) { inp.classList.remove('error'); });
-        doMeihuaCast();
-    });
-
-    document.getElementById('btn-name-cast').addEventListener('click', doNameCast);
-    document.getElementById('input-name').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') doNameCast();
-    });
-
-    // 交叉起卦
-    if (btnCrossCast) {
-        btnCrossCast.addEventListener('click', doCrossCast);
-    }
-
-    // 切换交叉分析表单
-    var btnToggleCross = document.getElementById('btn-toggle-cross');
-    if (btnToggleCross) {
-        btnToggleCross.addEventListener('click', function () {
-            var birthControls = document.getElementById('birth-controls');
-            if (birthControls.classList.contains('hidden')) {
-                birthControls.classList.remove('hidden');
-                btnToggleCross.textContent = '收起';
-                isCrossModeActive = true;
+            button.textContent = (cups ? '掷杯' : '掷爻') + ' · ' + (i + 1) + ' / 6';
+            if (cups) {
+                const cup = castJiaoBei();
+                cups.push(cup);
+                lines.push(cup.yao);
+                Animation.animateJiaobei(display, cup);
             } else {
-                birthControls.classList.add('hidden');
-                btnToggleCross.textContent = '交叉分析';
-                isCrossModeActive = false;
+                const line = castOnce();
+                lines.push(line);
+                Animation.animateCoinFlip(display, line);
+                if (!reduced) {
+                    playCastSound();
+                    if (line.changing) setTimeout(() => { if (token === castingToken) playChangingSound(); }, 180);
+                }
             }
+            if (!reduced) await new Promise(resolve => setTimeout(resolve, cups ? 620 : 440));
+            if (token !== castingToken) return;
+        }
+        castFromLines(key, lines, cups);
+    } finally {
+        if (token === castingToken) {
+            button.disabled = false;
+            button.textContent = '再掷一卦';
+        }
+    }
+}
+
+function doBirthCast() {
+    const inputs = ['year', 'month', 'day', 'hour'].map(field => elById('birth-' + field));
+    inputs.forEach(input => input.classList.remove('error'));
+    const lunar = document.querySelector('input[name=calendar]:checked').value === 'lunar';
+    const values = inputs.map(readWholeNumber);
+    const result = birthCast(...values, lunar, lunar && elById('birth-leap').checked);
+    if (!result) {
+        const first = inputs.find(input => !input.value || !input.validity.valid) || inputs[2];
+        first.classList.add('error');
+        first.focus();
+        elById('messages').textContent = '请核对日期和小时，农历闰月需与当年的历法一致。';
+        return;
+    }
+    showReading('birth', result);
+}
+
+function toggleCross(active) {
+    isCrossModeActive = active;
+    elById('birth-controls').classList.toggle('hidden', !active);
+    elById('btn-name-cast').classList.toggle('hidden', active);
+    elById('btn-toggle-cross').textContent = active ? '返回姓名起卦' : '交叉分析';
+    elById('btn-toggle-cross').setAttribute('aria-expanded', String(active));
+    restoreReading();
+}
+
+function resetReading() {
+    readings.delete(readingKey());
+    const panel = elById(modeInfo[currentMode][0]);
+    panel.querySelectorAll('input').forEach(field => {
+        if (field.type === 'number' || field.type === 'text') field.value = '';
+        if (field.type === 'checkbox') field.checked = false;
+        field.classList.remove('error');
+    });
+    if (readingKey() === 'solar') {
+        const now = new Date();
+        elById('liuren-sel-year').value = now.getFullYear();
+        elById('liuren-sel-month').value = now.getMonth() + 1;
+        updateLiurenDayOptions();
+        elById('liuren-sel-day').value = now.getDate();
+        elById('liuren-sel-hour').value = now.getHours();
+        elById('liuren-sel-minute').value = now.getMinutes();
+    }
+    if (currentMode === 'name') {
+        readings.delete('name');
+        readings.delete('cross');
+    }
+    switchMode(currentMode);
+    elById('tab-' + currentMode).focus();
+    elById('app').scrollIntoView({block: 'start'});
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
+            const worker = registration.installing;
+            if (!worker || registration.active) return;
+            const update = () => {
+                if (worker.state === 'redundant' && !registration.active) {
+                    elById('offline-status').textContent = '离线资源未就绪，请联网刷新。';
+                }
+            };
+            worker.addEventListener('statechange', update);
+            update();
+        }).catch(error => {
+            console.warn('离线资源未就绪', error);
+            elById('offline-status').textContent = '离线资源未就绪，请联网刷新。';
         });
     }
-
-    // 小六壬
-    if (btnLiuren) {
-        btnLiuren.addEventListener('click', doLiuren);
+    Journal.init();
+    switchMode('tongqian');
+    document.addEventListener('visibilitychange', refreshDate);
+    window.addEventListener('pageshow', refreshDate);
+    setInterval(refreshDate, 60000);
+    for (const key of Object.keys(modeInfo)) {
+        elById('tab-' + key).addEventListener('click', () => switchMode(key));
     }
-
-    // 小六壬子模式
-    var liurenTabLunar = document.getElementById('liuren-tab-lunar');
-    var liurenTabSolar = document.getElementById('liuren-tab-solar');
-    var btnLiurenSolar = document.getElementById('btn-liuren-solar');
-    if (liurenTabLunar) {
-        liurenTabLunar.addEventListener('click', function () { switchLiurenSubMode('lunar'); });
-    }
-    if (liurenTabSolar) {
-        liurenTabSolar.addEventListener('click', function () { switchLiurenSubMode('solar'); });
-    }
-    if (btnLiurenSolar) {
-        btnLiurenSolar.addEventListener('click', doLiurenSolar);
-    }
-
-    document.getElementById('btn-jiaobei').addEventListener('click', async function () {
-        if (isJiaobeiCasting) return;
-        isJiaobeiCasting = true;
-
-        var btn = this;
-        btn.disabled = true;
-        btn.textContent = '掷杯中…';
-
-        var gDisplay = document.getElementById('gua-display');
-        gDisplay.querySelectorAll('.jiaobei-result').forEach(function (el) { el.remove(); });
-        var placeholder = gDisplay.querySelector('.placeholder');
-        if (placeholder) placeholder.style.display = 'none';
-
-        document.getElementById('result').classList.add('hidden');
-
-        var yaoLines = [];
-        for (var i = 0; i < 6; i++) {
-            var jb = castJiaoBei();
-            yaoLines.push(jb.yao);
-            Animation.animateJiaobei(gDisplay, jb);
-            await new Promise(function (r) { setTimeout(r, 3000); });
+    const onClick = (id, fn) => elById(id).addEventListener('click', fn);
+    onClick('btn-cast', event => animatedCast('tongqian', event.currentTarget));
+    onClick('btn-jiaobei', event => animatedCast('jiaobei', event.currentTarget));
+    onClick('btn-daily-cast', () => {
+        const now = new Date();
+        // Use local calendar components so daylight-saving changes cannot shift the day.
+        const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+        const gua = GUA_DATA[((day * 37) % 64 + 64) % 64];
+        castFromLines('daily', guaToYaoLines(gua));
+    });
+    onClick('btn-lot-cast', () => {
+        const gua = GUA_DATA[Math.floor(Math.random() * GUA_DATA.length)];
+        castFromLines('lot', guaToYaoLines(gua));
+    });
+    onClick('btn-birth-cast', doBirthCast);
+    document.querySelectorAll('input[name=calendar]').forEach(control => {
+        control.addEventListener('change', () => {
+            elById('leap-choice').hidden = control.value !== 'lunar';
+            readings.delete('birth');
+            clearStage();
+        });
+    });
+    onClick('btn-meihua-cast', doMeihuaCast);
+    onClick('btn-meihua-random', () => {
+        for (let i = 1; i <= 3; i++) elById('input-num' + i).value = Math.floor(Math.random() * 999) + 1;
+        doMeihuaCast();
+    });
+    onClick('btn-meihua-time', () => {
+        const now = new Date();
+        const total = now.getFullYear() + now.getMonth() + 1 + now.getDate();
+        const sum = total + LunarCalendar.hourToShift(now.getHours());
+        elById('input-num1').value = total % 8 || 8;
+        elById('input-num2').value = sum % 8 || 8;
+        elById('input-num3').value = sum % 6 || 6;
+        doMeihuaCast();
+    });
+    onClick('btn-name-cast', doNameCast);
+    onClick('btn-toggle-cross', () => toggleCross(!isCrossModeActive));
+    onClick('btn-cross-cast', doCrossCast);
+    onClick('btn-liuren-cast', doLiuren);
+    onClick('btn-liuren-solar', doLiurenSolar);
+    onClick('liuren-tab-lunar', () => switchLiurenSubMode('lunar'));
+    onClick('liuren-tab-solar', () => switchLiurenSubMode('solar'));
+    onClick('btn-reset', resetReading);
+    onClick('btn-save', () => {
+        if (visibleReading) Journal.save(visibleReading.key, visibleReading.result);
+    });
+    onClick('btn-share', () => {
+        if (visibleReading) Journal.download(visibleReading.key, visibleReading.result);
+    });
+    document.querySelectorAll('main input, main select').forEach(input => {
+        if (input.type === 'number') input.inputMode = 'numeric';
+        input.addEventListener('input', () => {
+            input.classList.remove('error');
+            readings.delete(readingKey());
+            if (currentMode === 'name' && input.id === 'input-name') {
+                readings.delete('cross');
+                readings.delete('name');
+            }
+            clearStage();
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            const panel = elById(modeInfo[currentMode][0]);
+            const action = [...panel.querySelectorAll('.btn-primary')].find(btn => btn.offsetWidth > 0);
+            if (action) { event.preventDefault(); action.click(); }
+        });
+    });
+    elById('main-stage').addEventListener('click', event => {
+        if (!event.target.closest('.btn-primary')) return;
+        const invalid = [...document.querySelectorAll('input.error')].find(input => input.offsetWidth > 0);
+        if (!invalid) return;
+        if (!elById('messages').textContent) {
+            elById('messages').textContent = invalid.id === 'input-name'
+                ? '请输入至少两个汉字，遇到未收录的字请更换姓名。' : '请核对标记的字段，填写范围内的整数和有效日期。';
         }
-
-        var benGua = findGua(yaoLines);
-        var bianGuaResult = getBianGua(benGua, yaoLines);
-        var focus = getInterpretationFocus(benGua, bianGuaResult.gua, bianGuaResult.indices);
-
-        var result = {
-            benGua: benGua,
-            bianGua: bianGuaResult.gua,
-            changingIndices: bianGuaResult.indices,
-            focus: focus,
-            yaoLines: yaoLines
-        };
-        savedJiaobeiResult = result;
-
-        document.getElementById('result').classList.remove('hidden');
-        renderResult(result);
-
-        btn.disabled = false;
-        btn.textContent = '再掷一卦';
-        isJiaobeiCasting = false;
-    });
-
-    document.getElementById('btn-share').addEventListener('click', function () {
-        var result = null;
-        if (currentMode === 'tongqian') result = savedTongqianResult;
-        else if (currentMode === 'meihua') result = savedMeihuaResult;
-        else if (currentMode === 'name') result = savedNameResult;
-        else if (currentMode === 'jiaobei') result = savedJiaobeiResult;
-        else if (currentMode === 'liuren') return; // 小六壬暂无分享
-        if (result) generateShareCard(result, currentMode);
-    });
-
-    document.getElementById('input-name').addEventListener('input', function () {
-        this.classList.remove('error');
-    });
-
-    document.querySelectorAll('.meihua-input-group input').forEach(function (inp) {
-        inp.addEventListener('input', function () { inp.classList.remove('error'); });
+        invalid.focus();
     });
 });
 
@@ -777,14 +736,28 @@ function meihuaCast(num1, num2, num3) {
     const dongYao = num3 % 6 === 0 ? 6 : num3 % 6;
     const binary = TRIGRAM_TO_BINARY[upper.symbol] + TRIGRAM_TO_BINARY[lower.symbol];
     const benGua = GUA_BY_BINARY[binary];
-    return { upper, lower, dongYao, benGua };
+    const huGua = calcHuGua(benGua);
+    const { gua: bianGua, indices } = getBianGua(benGua, guaToYaoLines(benGua, dongYao));
+    const tiYong = calcTiYong(upper, lower, dongYao);
+    const shengke = judgeShengKe(TRIGRAM_WUXING[tiYong.tiGua.symbol], TRIGRAM_WUXING[tiYong.yongGua.symbol]);
+    const focus = getInterpretationFocus(benGua, bianGua, indices);
+    return { upper, lower, dongYao, benGua, huGua, bianGua, tiYong, shengke, focus };
 }
 
 function calcHuGua(benGua) {
-    const b = benGua.binary;
-    const outerBinary = b[1] + b[2] + b[3];
-    const innerBinary = b[2] + b[3] + b[4];
-    return GUA_BY_BINARY[outerBinary + innerBinary];
+    const lines = swapTrigrams(benGua.binary);
+    // 上互取第三至第五爻，下互取第二至第四爻。
+    return GUA_BY_BINARY[lines.slice(2, 5) + lines.slice(1, 4)];
+}
+
+// 年月日时法。公历先转农历，闰月沿用本月月序。两种输入均使用 0–23 点。
+function birthCast(year, month, day, hour, isLunar = false, isLeap = false) {
+    const lunar = isLunar ? LunarCalendar.fromLunar(year, month, day, isLeap)
+        : LunarCalendar.solarToLunar(year, month, day);
+    const shichen = LunarCalendar.hourToShift(hour);
+    if (!lunar || !shichen) return null;
+    const base = lunar.yearZhiNum + lunar.lunarMonth + lunar.lunarDay;
+    return { ...meihuaCast(base, base + shichen, base + shichen), lunar, shichen };
 }
 
 function calcTiYong(upper, lower, dongYao) {
@@ -914,91 +887,10 @@ function renderMeihuaResult(result) {
     interpEl.appendChild(fragment);
 }
 
-function switchMode(mode) {
-    currentMode = mode;
-
-    var tabTongqian = document.getElementById('tab-tongqian');
-    var tabMeihua = document.getElementById('tab-meihua');
-    var tabName = document.getElementById('tab-name');
-    var tabJiaobei = document.getElementById('tab-jiaobei');
-    var tabLiuren = document.getElementById('tab-liuren');
-    var controls = document.getElementById('controls');
-    var meihuaControls = document.getElementById('meihua-controls');
-    var nameControls = document.getElementById('name-controls');
-    var jiaobeiControls = document.getElementById('jiaobei-controls');
-    var liurenControls = document.getElementById('liuren-controls');
-    var guaDisplay = document.getElementById('gua-display');
-    var resultDiv = document.getElementById('result');
-    var nameEl = document.getElementById('gua-name');
-    var symbolEl = document.getElementById('gua-symbol');
-    var interpEl = document.getElementById('gua-interpretation');
-
-    // 重置所有 tab
-    tabTongqian.classList.remove('active');
-    tabMeihua.classList.remove('active');
-    tabName.classList.remove('active');
-    tabJiaobei.classList.remove('active');
-    if (tabLiuren) tabLiuren.classList.remove('active');
-
-    // 隐藏所有控件
-    controls.style.display = 'none';
-    meihuaControls.classList.add('hidden');
-    nameControls.classList.add('hidden');
-    jiaobeiControls.classList.add('hidden');
-    if (liurenControls) liurenControls.classList.add('hidden');
-
-    guaDisplay.querySelectorAll('.yao, .coin-flip, .meihua-trigram, .jiaobei-result').forEach(function (el) { el.remove(); });
-    guaDisplay.classList.remove('meihua-mode');
-    var placeholder = guaDisplay.querySelector('.placeholder');
-    if (placeholder) placeholder.style.display = '';
-
-    nameEl.textContent = '';
-    symbolEl.textContent = '';
-    interpEl.textContent = '';
-    resultDiv.classList.add('hidden');
-
-    if (mode === 'tongqian') {
-        tabTongqian.classList.add('active');
-        controls.style.display = '';
-        if (savedTongqianResult) {
-            resultDiv.classList.remove('hidden');
-            renderResult(savedTongqianResult);
-        }
-    } else if (mode === 'meihua') {
-        tabMeihua.classList.add('active');
-        meihuaControls.classList.remove('hidden');
-        if (placeholder) placeholder.style.display = 'none';
-        if (savedMeihuaResult) {
-            resultDiv.classList.remove('hidden');
-            renderMeihuaResult(savedMeihuaResult);
-        }
-    } else if (mode === 'name') {
-        tabName.classList.add('active');
-        nameControls.classList.remove('hidden');
-        // 【FIX A2】交叉模式下保留和恢复交叉分析结果
-        if (isCrossModeActive && savedCrossResult) {
-            resultDiv.classList.remove('hidden');
-            renderCrossResult(savedCrossResult);
-        } else if (savedNameResult) {
-            resultDiv.classList.remove('hidden');
-            renderNameResult(savedNameResult);
-        }
-    } else if (mode === 'jiaobei') {
-        tabJiaobei.classList.add('active');
-        jiaobeiControls.classList.remove('hidden');
-        if (savedJiaobeiResult) {
-            resultDiv.classList.remove('hidden');
-            renderResult(savedJiaobeiResult);
-        }
-    } else if (mode === 'liuren') {
-        if (tabLiuren) tabLiuren.classList.add('active');
-        if (liurenControls) liurenControls.classList.remove('hidden');
-        switchLiurenSubMode(currentLiurenSubMode);
-        if (savedLiurenResult) {
-            resultDiv.classList.remove('hidden');
-            renderLiurenResult(savedLiurenResult);
-        }
-    }
+// number 输入框也允许指数和小数。先核对十进制整数文本，避免 parseInt 静默截断。
+function readWholeNumber(input) {
+    const text = input.value.trim();
+    return /^\d+$/.test(text) ? Number(text) : NaN;
 }
 
 function validateMeihuaInput() {
@@ -1010,15 +902,9 @@ function validateMeihuaInput() {
     let valid = true;
 
     inputs.forEach(inp => {
-        const val = inp.value.trim();
+        const num = readWholeNumber(inp);
         inp.classList.remove('error');
-        if (val === '') {
-            inp.classList.add('error');
-            valid = false;
-            return;
-        }
-        const num = Number(val);
-        if (!Number.isInteger(num) || num < 1 || num > 9999 || val.includes('.')) {
+        if (!Number.isInteger(num) || num < 1 || num > 9999) {
             inp.classList.add('error');
             valid = false;
         }
@@ -1030,56 +916,18 @@ function validateMeihuaInput() {
 function doMeihuaCast() {
     if (!validateMeihuaInput()) return;
 
-    const num1 = parseInt(document.getElementById('input-num1').value, 10);
-    const num2 = parseInt(document.getElementById('input-num2').value, 10);
-    const num3 = parseInt(document.getElementById('input-num3').value, 10);
-
-    const { upper, lower, dongYao, benGua } = meihuaCast(num1, num2, num3);
-
-    const huGua = calcHuGua(benGua);
-
-    const yaoLines = benGua.binary.split('').map((bit, i) => ({
-        value: parseInt(bit, 10),
-        type: bit === '1' ? 'yang' : 'yin',
-        changing: (i === (dongYao - 1))
-    }));
-    const bianGuaResult = getBianGua(benGua, yaoLines);
-
-    const tiYong = calcTiYong(upper, lower, dongYao);
-    const tiWx = TRIGRAM_WUXING[tiYong.tiGua.symbol];
-    const yongWx = TRIGRAM_WUXING[tiYong.yongGua.symbol];
-    const shengke = judgeShengKe(tiWx, yongWx);
-
-    const changingIndices = bianGuaResult.indices;
-    const focus = getInterpretationFocus(benGua, bianGuaResult.gua, changingIndices);
-
-    const result = { benGua, huGua, bianGua: bianGuaResult.gua, tiYong, shengke, upper, lower, dongYao, focus };
-    savedMeihuaResult = result;
-
-    const guaDisplay = document.getElementById('gua-display');
-    guaDisplay.querySelectorAll('.yao, .coin-flip, .meihua-trigram').forEach(el => el.remove());
-    guaDisplay.classList.add('meihua-mode');
-    const placeholder = guaDisplay.querySelector('.placeholder');
-    if (placeholder) placeholder.style.display = 'none';
-
-    const upperSpan = document.createElement('span');
-    upperSpan.className = 'meihua-trigram';
-    upperSpan.textContent = upper.symbol;
-    guaDisplay.appendChild(upperSpan);
-
-    const lowerSpan = document.createElement('span');
-    lowerSpan.className = 'meihua-trigram';
-    lowerSpan.textContent = lower.symbol;
-    guaDisplay.appendChild(lowerSpan);
-
-    const resultDiv = document.getElementById('result');
-    resultDiv.classList.remove('hidden');
-    renderMeihuaResult(result);
+    const result = meihuaCast(
+        Number(document.getElementById('input-num1').value),
+        Number(document.getElementById('input-num2').value),
+        Number(document.getElementById('input-num3').value)
+    );
+    showReading('meihua', result);
 }
 
 // --- 姓名起卦 ---
 
 function parseName(name) {
+    if (typeof name !== 'string') return null;
     name = name.trim();
     if (name.length === 0) return null;
     if (name.length === 2) {
@@ -1101,12 +949,12 @@ function parseName(name) {
 }
 
 function calcNameStrokes(parsed) {
-    var surnameChars = parsed.surname.map(function (c) {
-        return { char: c, stroke: STROKE_MAP.get(c), found: STROKE_MAP.get(c) !== null };
-    });
-    var givenChars = parsed.given.map(function (c) {
-        return { char: c, stroke: STROKE_MAP.get(c), found: STROKE_MAP.get(c) !== null };
-    });
+    function lookup(char) {
+        const stroke = STROKE_MAP.get(char);
+        return { char, stroke, found: Number.isInteger(stroke) && stroke > 0 };
+    }
+    var surnameChars = parsed.surname.map(lookup);
+    var givenChars = parsed.given.map(lookup);
     var surnameStrokes = surnameChars.reduce(function (s, x) { return s + (x.stroke || 0); }, 0);
     var givenStrokes = givenChars.reduce(function (s, x) { return s + (x.stroke || 0); }, 0);
     var totalStrokes = surnameStrokes + givenStrokes;
@@ -1121,38 +969,10 @@ function nameCast(name) {
     var strokes = calcNameStrokes(parsed);
     if (strokes.missing.length > 0 || strokes.surnameStrokes === 0 || strokes.givenStrokes === 0) return null;
 
-    var num1 = strokes.surnameStrokes;
-    var num2 = strokes.givenStrokes;
-    var num3 = strokes.totalStrokes;
-
-    var { upper, lower, dongYao, benGua } = meihuaCast(num1, num2, num3);
-    var huGua = calcHuGua(benGua);
-
-    var yaoLines = benGua.binary.split('').map(function (bit, i) {
-        return { value: parseInt(bit, 10), type: bit === '1' ? 'yang' : 'yin', changing: (i === (dongYao - 1)) };
-    });
-    var bianGuaResult = getBianGua(benGua, yaoLines);
-
-    var tiYong = calcTiYong(upper, lower, dongYao);
-    var tiWx = TRIGRAM_WUXING[tiYong.tiGua.symbol];
-    var yongWx = TRIGRAM_WUXING[tiYong.yongGua.symbol];
-    var shengke = judgeShengKe(tiWx, yongWx);
-
-    var changingIndices = bianGuaResult.indices;
-    var focus = getInterpretationFocus(benGua, bianGuaResult.gua, changingIndices);
-
     return {
-        parsed: parsed,
-        strokes: strokes,
-        benGua: benGua,
-        huGua: huGua,
-        bianGua: bianGuaResult.gua,
-        tiYong: tiYong,
-        shengke: shengke,
-        upper: upper,
-        lower: lower,
-        dongYao: dongYao,
-        focus: focus
+        ...meihuaCast(strokes.surnameStrokes, strokes.givenStrokes, strokes.totalStrokes),
+        parsed,
+        strokes
     };
 }
 
@@ -1176,34 +996,14 @@ function crossCast(name, year, month, day, hour) {
     var lunar = LunarCalendar.solarToLunar(year, month, day);
     var shichen = LunarCalendar.hourToShift(hour);
 
-    // 公式: upper=(surnameStrokes+yearZhiNum)%8, lower=(givenStrokes+month)%8, dongYao=(day+shichen)%6
-    var upperNum = (strokes.surnameStrokes + lunar.yearZhiNum) % 8;
-    var lowerNum = (strokes.givenStrokes + lunar.lunarMonth) % 8;
-    var dongYaoNum = (lunar.lunarDay + shichen) % 6;
-    if (dongYaoNum === 0) dongYaoNum = 6;
-    if (upperNum === 0) upperNum = 8;
-    if (lowerNum === 0) lowerNum = 8;
+    if (!lunar || !shichen) return null;
 
-    var upper = numberToTrigram(upperNum);
-    var lower = numberToTrigram(lowerNum);
-    var binary = TRIGRAM_TO_BINARY[upper.symbol] + TRIGRAM_TO_BINARY[lower.symbol];
-    var benGua = GUA_BY_BINARY[binary];
-    if (!benGua) return null;
-
-    var huGua = calcHuGua(benGua);
-
-    var yaoLines = benGua.binary.split('').map(function (bit, i) {
-        return { value: parseInt(bit, 10), type: bit === '1' ? 'yang' : 'yin', changing: (i === (dongYaoNum - 1)) };
-    });
-    var bianGuaResult = getBianGua(benGua, yaoLines);
-
-    var tiYong = calcTiYong(upper, lower, dongYaoNum);
-    var tiWx = TRIGRAM_WUXING[tiYong.tiGua.symbol];
-    var yongWx = TRIGRAM_WUXING[tiYong.yongGua.symbol];
-    var shengke = judgeShengKe(tiWx, yongWx);
-
-    // 交叉命运等级: 综合体用生克与姓名生辰的契合度
-    var fateLevel = shengke.level;
+    const reading = meihuaCast(
+        strokes.surnameStrokes + lunar.yearZhiNum,
+        strokes.givenStrokes + lunar.lunarMonth,
+        lunar.lunarDay + shichen
+    );
+    var fateLevel = reading.shengke.level;
 
     // 【FIX A3】交叉参考五格数理评分调整 fateLevel
     var wuge = calcWuge({ parsed: parsed, strokes: strokes });
@@ -1226,26 +1026,7 @@ function crossCast(name, year, month, day, hour) {
         fateLevel = Math.max(1, fateLevel - 1);
     }
 
-    var changingIndices = bianGuaResult.indices;
-    var focus = getInterpretationFocus(benGua, bianGuaResult.gua, changingIndices);
-
-    return {
-        parsed: parsed,
-        strokes: strokes,
-        lunar: lunar,
-        shichen: shichen,
-        benGua: benGua,
-        huGua: huGua,
-        bianGua: bianGuaResult.gua,
-        tiYong: tiYong,
-        shengke: shengke,
-        upper: upper,
-        lower: lower,
-        dongYao: dongYaoNum,
-        focus: focus,
-        fateLevel: fateLevel,
-        wuge: wuge
-    };
+    return { ...reading, parsed, strokes, lunar, shichen, fateLevel, wuge };
 }
 
 function renderCrossResult(result) {
@@ -1285,7 +1066,7 @@ function renderCrossResult(result) {
     detailDiv.appendChild(br1);
     var lunarSpan = document.createElement('span');
     lunarSpan.className = 'stroke-sum';
-    lunarSpan.textContent = '农历' + lunar.lunarYear + '年' + (lunar.isLeap ? '闰' : '') + lunar.lunarMonth + '月' + lunar.lunarDay + '日 ' + shichen + '时';
+    lunarSpan.textContent = '农历' + lunar.lunarYear + '年' + (lunar.isLeap ? '闰' : '') + lunar.lunarMonth + '月' + lunar.lunarDay + '日 ' + symbols[shichen - 1] + '时';
     detailDiv.appendChild(lunarSpan);
     var br2 = document.createElement('br');
     detailDiv.appendChild(br2);
@@ -1430,15 +1211,15 @@ function doCrossCast() {
     hourInput.classList.remove('error');
 
     var name = nameInput.value.trim();
-    var year = parseInt(yearInput.value, 10);
-    var month = parseInt(monthInput.value, 10);
-    var day = parseInt(dayInput.value, 10);
-    var hour = parseInt(hourInput.value, 10);
+    var year = readWholeNumber(yearInput);
+    var month = readWholeNumber(monthInput);
+    var day = readWholeNumber(dayInput);
+    var hour = readWholeNumber(hourInput);
 
     if (name.length < 2) { nameInput.classList.add('error'); return; }
     if (isNaN(year) || year < 1900 || year > 2100) { yearInput.classList.add('error'); return; }
     if (isNaN(month) || month < 1 || month > 12) { monthInput.classList.add('error'); return; }
-    if (isNaN(day) || day < 1 || day > 31) { dayInput.classList.add('error'); return; }
+    if (!LunarCalendar.solarToLunar(year, month, day)) { dayInput.classList.add('error'); return; }
     if (isNaN(hour) || hour < 0 || hour > 23) { hourInput.classList.add('error'); return; }
 
     var result = crossCast(name, year, month, day, hour);
@@ -1447,26 +1228,7 @@ function doCrossCast() {
         return;
     }
 
-    savedCrossResult = result;
-
-    var guaDisplay = document.getElementById('gua-display');
-    guaDisplay.querySelectorAll('.yao, .coin-flip, .meihua-trigram').forEach(function (el) { el.remove(); });
-    guaDisplay.classList.add('meihua-mode');
-    var placeholder = guaDisplay.querySelector('.placeholder');
-    if (placeholder) placeholder.style.display = 'none';
-
-    var upperSpan = document.createElement('span');
-    upperSpan.className = 'meihua-trigram';
-    upperSpan.textContent = result.upper.symbol;
-    guaDisplay.appendChild(upperSpan);
-
-    var lowerSpan = document.createElement('span');
-    lowerSpan.className = 'meihua-trigram';
-    lowerSpan.textContent = result.lower.symbol;
-    guaDisplay.appendChild(lowerSpan);
-
-    document.getElementById('result').classList.remove('hidden');
-    renderCrossResult(result);
+    showReading('cross', result);
 }
 
 // --- 原有 renderNameResult ---
@@ -1652,26 +1414,7 @@ function doNameCast() {
         return;
     }
 
-    savedNameResult = result;
-
-    var guaDisplay = document.getElementById('gua-display');
-    guaDisplay.querySelectorAll('.yao, .coin-flip, .meihua-trigram').forEach(function (el) { el.remove(); });
-    guaDisplay.classList.add('meihua-mode');
-    var placeholder = guaDisplay.querySelector('.placeholder');
-    if (placeholder) placeholder.style.display = 'none';
-
-    var upperSpan = document.createElement('span');
-    upperSpan.className = 'meihua-trigram';
-    upperSpan.textContent = result.upper.symbol;
-    guaDisplay.appendChild(upperSpan);
-
-    var lowerSpan = document.createElement('span');
-    lowerSpan.className = 'meihua-trigram';
-    lowerSpan.textContent = result.lower.symbol;
-    guaDisplay.appendChild(lowerSpan);
-
-    document.getElementById('result').classList.remove('hidden');
-    renderNameResult(result);
+    showReading('name', result);
 }
 
 // --- 小六壬 (Xiao Liu Ren) ---
@@ -1693,6 +1436,8 @@ var LIUREN_DATA = [
  * @returns {{ position: number, result: object, steps: Array }}
  */
 function xiaoliuren(month, day, hour) {
+    if (![month, day, hour].every(Number.isInteger) || month < 1 || month > 12 ||
+        day < 1 || day > 30 || hour < 1 || hour > 12) return null;
     var idx = 0; // 从大安(index=0)开始
     var steps = [{ idx: idx, name: LIUREN_DATA[idx].name, phase: '起始' }];
 
@@ -1751,9 +1496,9 @@ function renderLiurenResult(liuren) {
     var stepsTitle = document.createElement('div');
     stepsTitle.className = 'liuren-steps-title';
     if (liuren.solarSource) {
-        stepsTitle.textContent = '推算过程: 公历' + liuren.solarSource + ' → 农历' + liuren.month + '月' + liuren.day + '日 ' + liuren.hour + '时';
+        stepsTitle.textContent = '推算过程: 公历' + liuren.solarSource + ' → 农历' + (liuren.isLeap ? '闰' : '') + liuren.month + '月' + liuren.day + '日 ' + symbols[liuren.hour - 1] + '时（序号 ' + liuren.hour + '）';
     } else {
-        stepsTitle.textContent = '推算过程: 农历' + liuren.month + '月' + liuren.day + '日 ' + liuren.hour + '时';
+        stepsTitle.textContent = '推算过程: 农历' + liuren.month + '月' + liuren.day + '日 ' + symbols[liuren.hour - 1] + '时（序号 ' + liuren.hour + '）';
     }
     stepsDiv.appendChild(stepsTitle);
 
@@ -1787,9 +1532,10 @@ function switchLiurenSubMode(mode) {
     lunarControls.classList.toggle('hidden', mode !== 'lunar');
     solarControls.classList.toggle('hidden', mode !== 'solar');
 
-    if (mode === 'solar') {
-        initLiurenSolarSelects();
-    }
+    if (mode === 'solar') initLiurenSolarSelects();
+    tabLunar.setAttribute('aria-pressed', String(mode === 'lunar'));
+    tabSolar.setAttribute('aria-pressed', String(mode === 'solar'));
+    restoreReading();
 }
 
 var _liurenSolarInitialized = false;
@@ -1805,7 +1551,8 @@ function initLiurenSolarSelects() {
         opt.textContent = y;
         selYear.appendChild(opt);
     }
-    selYear.value = new Date().getFullYear();
+    const now = new Date();
+    selYear.value = now.getFullYear();
 
     var selMonth = document.getElementById('liuren-sel-month');
     for (var m = 1; m <= 12; m++) {
@@ -1815,8 +1562,10 @@ function initLiurenSolarSelects() {
         selMonth.appendChild(opt);
     }
 
+    selMonth.value = now.getMonth() + 1;
     var selDay = document.getElementById('liuren-sel-day');
     updateLiurenDayOptions();
+    selDay.value = now.getDate();
 
     selYear.addEventListener('change', updateLiurenDayOptions);
     selMonth.addEventListener('change', updateLiurenDayOptions);
@@ -1828,7 +1577,7 @@ function initLiurenSolarSelects() {
         opt.textContent = h;
         selHour.appendChild(opt);
     }
-    selHour.value = 12;
+    selHour.value = now.getHours();
 
     var selMinute = document.getElementById('liuren-sel-minute');
     for (var mi = 0; mi <= 59; mi++) {
@@ -1837,6 +1586,7 @@ function initLiurenSolarSelects() {
         opt.textContent = mi < 10 ? '0' + mi : '' + mi;
         selMinute.appendChild(opt);
     }
+    selMinute.value = now.getMinutes();
 }
 
 function updateLiurenDayOptions() {
@@ -1849,26 +1599,27 @@ function updateLiurenDayOptions() {
                 : ([31,0,31,30,31,30,31,31,30,31,30,31][month - 1]);
 
     var currentDay = parseInt(selDay.value, 10);
-    selDay.innerHTML = '';
+    selDay.replaceChildren();
     for (var d = 1; d <= maxDay; d++) {
         var opt = document.createElement('option');
         opt.value = d;
         opt.textContent = d;
         selDay.appendChild(opt);
     }
-    if (currentDay >= 1 && currentDay <= maxDay) {
-        selDay.value = currentDay;
-    }
+    if (currentDay >= 1) selDay.value = Math.min(currentDay, maxDay);
 }
 
 function doLiurenSolar() {
-    var year = parseInt(document.getElementById('liuren-sel-year').value, 10);
-    var month = parseInt(document.getElementById('liuren-sel-month').value, 10);
-    var day = parseInt(document.getElementById('liuren-sel-day').value, 10);
-    var hour = parseInt(document.getElementById('liuren-sel-hour').value, 10);
+    var year = readWholeNumber(document.getElementById('liuren-sel-year'));
+    var month = readWholeNumber(document.getElementById('liuren-sel-month'));
+    var day = readWholeNumber(document.getElementById('liuren-sel-day'));
+    var hour = readWholeNumber(document.getElementById('liuren-sel-hour'));
 
     var lunar = LunarCalendar.solarToLunar(year, month, day);
-    if (!lunar) { alert('年份超出范围（1900-2100）'); return; }
+    if (!lunar || !LunarCalendar.hourToShift(hour)) {
+        elById('messages').textContent = '请选择有效的公历日期和时间。';
+        return;
+    }
 
     var lunarMonth = lunar.lunarMonth;
     var lunarDay = lunar.lunarDay;
@@ -1876,14 +1627,10 @@ function doLiurenSolar() {
     var hourZhi = LunarCalendar.hourToShift(hour);
 
     var result = xiaoliuren(lunarMonth, lunarDay, hourZhi);
-    result.solarSource = year + '/' + month + '/' + day + ' ' + hour + ':00';
-    savedLiurenSolarResult = result;
-    savedLiurenResult = result;
-
-    Animation.animateLiuren(document.getElementById('gua-display'), result);
-
-    document.getElementById('result').classList.remove('hidden');
-    renderLiurenResult(result);
+    result.isLeap = lunar.isLeap;
+    var minute = document.getElementById('liuren-sel-minute').value;
+    result.solarSource = year + '/' + month + '/' + day + ' ' + hour + ':' + minute.padStart(2, '0');
+    showReading('solar', result);
 }
 
 function doLiuren() {
@@ -1895,22 +1642,16 @@ function doLiuren() {
     dayInput.classList.remove('error');
     hourInput.classList.remove('error');
 
-    var month = parseInt(monthInput.value, 10);
-    var day = parseInt(dayInput.value, 10);
-    var hour = parseInt(hourInput.value, 10);
+    var month = readWholeNumber(monthInput);
+    var day = readWholeNumber(dayInput);
+    var hour = readWholeNumber(hourInput);
 
     if (isNaN(month) || month < 1 || month > 12) { monthInput.classList.add('error'); return; }
     if (isNaN(day) || day < 1 || day > 30) { dayInput.classList.add('error'); return; }
     if (isNaN(hour) || hour < 1 || hour > 12) { hourInput.classList.add('error'); return; }
 
     var result = xiaoliuren(month, day, hour);
-    savedLiurenResult = result;
-
-    // 动画
-    Animation.animateLiuren(document.getElementById('gua-display'), result);
-
-    document.getElementById('result').classList.remove('hidden');
-    renderLiurenResult(result);
+    showReading('liuren', result);
 }
 
 // --- 五格姓名学 (Wuge) ---
@@ -2035,11 +1776,8 @@ function calcWuge(nameResult) {
     // 总格: 姓+名总笔画
     var zong = strokes.totalStrokes;
 
-    // 外格: 总格 - 人格 + 1 (单姓单名); 总格 - 人格 + 1 通用公式
-    var wai = zong - ren + 1;
-    if (parsed.given.length === 1 && (parsed.type === 'single-single' || parsed.type === 'compound-single')) {
-        wai = 2; // 单名的外格特殊处理
-    }
+    // 本项目使用总格 - 人格 + 1，只有单姓单名补足两侧虚数。
+    var wai = parsed.type === 'single-single' ? 2 : zong - ren + 1;
 
     // 限制在 1-81 范围内
     var clamp = function (n) { return Math.max(1, Math.min(81, n)); };

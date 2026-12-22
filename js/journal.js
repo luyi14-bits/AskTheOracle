@@ -1,0 +1,193 @@
+/* 天问 · 手动收藏及卡片导出，AGPL-3.0-or-later */
+const Journal = (() => {
+    const key = 'AskTheOracle:book:1';
+    const labels = {
+        tongqian: '铜钱掷爻', daily: '每日一卦', lot: '灵签', birth: '生辰起卦',
+        meihua: '梅花易数', jiaobei: '掷筊问杯', name: '姓名起卦', cross: '交叉起卦',
+        liuren: '小六壬', solar: '小六壬'
+    };
+    const byId = id => document.getElementById(id);
+    const isSix = mode => mode === 'liuren' || mode === 'solar';
+    const isGua = id => Number.isInteger(id) && id >= 1 && id <= 64;
+    const limit = 30;
+    let persistent = true;
+    let entries = [];
+
+    function day(date = new Date()) {
+        return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+            .map(n => String(n).padStart(2, '0')).join('-');
+    }
+
+    // Never serialize a result object. Some readings contain a full name and birthday.
+    function summary(mode, result) {
+        return {
+            mode, date: result.castDate, id: isSix(mode) ? result.position : result.benGua.id,
+            change: result.bianGua?.id || 0
+        };
+    }
+
+    function valid(row) {
+        return row && Object.hasOwn(labels, row.mode) && typeof row.date === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(row.date) && (isSix(row.mode)
+                ? Number.isInteger(row.id) && row.id >= 0 && row.id < 6 && row.change === 0
+                : isGua(row.id) && (row.change === 0 || isGua(row.change)));
+    }
+
+    function describe(row) {
+        if (isSix(row.mode)) {
+            const sign = LIUREN_DATA[row.id];
+            return { title: sign.name, quote: sign.judgment, text: sign.meaning };
+        }
+        const gua = GUA_DATA[row.id - 1];
+        const change = row.change ? ' 之 ' + GUA_DATA[row.change - 1].name : '';
+        const lot = row.mode === 'lot' ? '第' + row.id + '签 · ' : '';
+        return { title: lot + gua.name + change, quote: gua.judgement, text: getPlainText(gua) };
+    }
+
+    function read() {
+        if (!persistent) return;
+        try {
+            const data = JSON.parse(localStorage.getItem(key) || '[]');
+            entries = Array.isArray(data) ? data.filter(valid).slice(0, limit) : [];
+        } catch {
+            persistent = false;
+        }
+    }
+
+    function persist() {
+        try {
+            if (entries.length) localStorage.setItem(key, JSON.stringify(entries));
+            else localStorage.removeItem(key);
+            persistent = true;
+        } catch {
+            persistent = false;
+        }
+    }
+
+    function save(mode, result) {
+        read();
+        const row = summary(mode, result);
+        entries = entries.filter(e => e.mode !== row.mode || e.id !== row.id ||
+            e.date !== row.date || e.change !== row.change);
+        entries.unshift(row);
+        entries.length = Math.min(entries.length, limit);
+        persist();
+        byId('save-status').textContent = persistent ? '已收藏到藏卦簿。' : '浏览器限制了存储，收藏仅在本页有效。';
+    }
+
+    function item(tag, text) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        return element;
+    }
+
+    function render() {
+        const list = byId('journal-list');
+        list.replaceChildren();
+        if (!entries.length) list.append(item('p', '还没有收藏。起卦后可在解读下方收藏。'));
+        byId('btn-clear').hidden = !entries.length;
+        byId('btn-clear').textContent = '清空收藏';
+        byId('journal-status').textContent = persistent ? '' : '本页无法正常使用本地存储。';
+        entries.forEach((row, index) => {
+            const data = describe(row);
+            const detail = document.createElement('details');
+            const title = item('summary', data.title);
+            title.append(item('small', row.date + ' · ' + labels[row.mode]));
+            const remove = item('button', '移除此条');
+            remove.className = 'link-button';
+            remove.setAttribute('aria-label', '移除' + data.title);
+            remove.addEventListener('click', () => {
+                entries.splice(index, 1);
+                persist();
+                render();
+                (list.querySelector('summary') || byId('btn-close')).focus();
+            });
+            detail.append(title, item('p', data.quote), item('p', data.text), remove);
+            list.append(detail);
+        });
+    }
+
+    function init() {
+        const dialog = byId('journal');
+        byId('btn-journal').addEventListener('click', () => {
+            read();
+            render();
+            dialog.showModal();
+        });
+        byId('btn-close').addEventListener('click', () => dialog.close());
+        byId('btn-clear').addEventListener('click', function () {
+            if (this.textContent === '清空收藏') {
+                this.textContent = '确认清空全部收藏';
+                return;
+            }
+            entries = [];
+            persist();
+            render();
+            byId('btn-close').focus();
+        });
+        window.addEventListener('storage', event => {
+            if (dialog.open && (event.key === key || !event.key)) { read(); render(); }
+        });
+    }
+
+    function download(mode, result) {
+        const row = summary(mode, result);
+        const { title, quote, text } = describe(row);
+        const canvas = document.createElement('canvas');
+        canvas.width = 900;
+        canvas.height = 1200;
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 900, 1200);
+        gradient.addColorStop(0, '#23484a');
+        gradient.addColorStop(1, '#101c20');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 900, 1200);
+        ctx.strokeStyle = '#b79863';
+        ctx.strokeRect(30, 30, 840, 1140);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#efcd91';
+        ctx.font = '36px serif';
+        ctx.fillText('天 问   /   ' + labels[mode], 450, 117);
+        ctx.font = '58px serif';
+        ctx.fillText(title, 450, 239, 750);
+        ctx.font = '28px sans-serif';
+        ctx.fillStyle = '#b6cfcb';
+        ctx.fillText(row.date, 450, 300);
+        ctx.font = '32px serif';
+        ctx.fillStyle = '#f3e9d5';
+        ctx.textAlign = 'left';
+        let y = 412;
+        for (const part of [quote, text]) {
+            let line = '';
+            for (const char of part) {
+                if (ctx.measureText(line + char).width > 698) {
+                    ctx.fillText(line, 101, y);
+                    y += 52;
+                    line = '';
+                }
+                line += char;
+            }
+            ctx.fillText(line, 101, y);
+            y += 94;
+        }
+        ctx.textAlign = 'center';
+        ctx.font = '25px sans-serif';
+        ctx.fillStyle = '#bbcbc4';
+        ctx.fillText('仅供娱乐，请勿据此作出人生决策', 450, 1100);
+        canvas.toBlob(blob => {
+            if (!blob) {
+                byId('save-status').textContent = '图片生成失败，请重试。';
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = title + '_天问.png';
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        }, 'image/png');
+    }
+
+    return { init, day, save, download };
+})();

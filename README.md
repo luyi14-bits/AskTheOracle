@@ -1,117 +1,59 @@
-<div align="center">
-
 # 天问 · AskTheOracle
 
-**Traditional Chinese divination app with 8 modes -- I Ching, Mei Hua, Plum Blossom, and more**
+一款用浏览器就能玩的中文起卦小工具。选一种方式，查看卦象、爻辞和白话解读。所有计算都在设备上完成，无需账户、API 密钥或后端。
 
-[![license](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE)
-[![version](https://img.shields.io/badge/version-A%200.8.5-aa8844)]
-[![status](https://img.shields.io/badge/status-8+Modes%20Ready-success)]
-[![stars](https://img.shields.io/github/stars/luyi14-bits/AskTheOracle?style=social)](https://github.com/luyi14-bits/AskTheOracle/)
+**[在线体验](https://luyi14-bits.github.io/AskTheOracle/)** · [下载 A 0.9.0 离线版](https://github.com/luyi14-bits/AskTheOracle/releases/download/vA.0.9.0/AskTheOracle-A0.9.0-Offline.zip) · [更新记录](CHANGELOG.md)
 
-> 🎋 心存疑问，掷爻问天 — 一枚精致的开源算卦小玩具。
+![天问 A 0.9.0 首页，山水背景与八卦盘](docs/home-A0.9.0.png)
 
-[在线体验](https://luyi14-bits.github.io/AskTheOracle/) (手机浏览器打开可安装到桌面)
+> 天问仅供娱乐和传统文化体验。卦签和姓名评分不具备预测能力，请勿据此作出医疗、财务或其他重要决定。
 
-</div>
+## 开始使用
 
-> ⚠️ **免责声明**：天问 (AskTheOracle) 仅供娱乐，所有卦象解读不构成任何人生决策依据。
+- **电脑离线使用**　下载 ZIP，完整解压后双击 `index.html`。请保留同目录中的脚本、样式、图标和插画。校验文件在[发布页](https://github.com/luyi14-bits/AskTheOracle/releases/tag/vA.0.9.0)。
+- **手机离线使用**　用浏览器打开[在线版](https://luyi14-bits.github.io/AskTheOracle/)，首次保持联网，等待资源加载完成，再从浏览器菜单添加到主屏幕。可在飞行模式下重开确认。隐私浏览和清理网站数据可能移除离线缓存。
+- **已有旧版**　联网重新打开，若仍显示旧界面，请关闭该站点的其他标签页后再刷新。收藏只存在当前浏览器的站点存储中，清除站点数据会移除它们。
 
----
+## 八种入口
 
-## ✨ 功能
+| 入口 | 玩法 |
+| --- | --- |
+| 铜钱掷爻 | 三枚铜钱连掷六次，自下往上成卦，查看动爻和变卦。 |
+| 每日一卦 | 按设备本地日期从六十四卦中取一卦，同一天的结果一致。 |
+| 灵签 | 随机抽取一支签，签号对应通行本卦序，每次独立抽取，可能重复。 |
+| 梅花易数 | 输入三个正整数，或按当前时间、随机数起卦，查看本卦、互卦、变卦和体用。 |
+| 生辰起卦 | 独立输入公历或农历年月日和当地小时，农历可指定闰月。 |
+| 姓名起卦 | 查看姓名笔画、五格和三才，也可选择“交叉分析”合参公历生辰。内置字库只覆盖部分常用字，不猜测缺字笔画。 |
+| 掷筊问杯 | 连掷六次，记录每次杯象。中途切换入口会停止本次推演。 |
+| 小六壬 | 农历按月、日、时辰推算，也可由公历日期和时间自动换算。 |
 
-- **铜钱掷爻** — 模拟三枚铜钱掷六次，生成本卦 + 变卦，朱熹变占法解读
-- **梅花易数** — 三数起卦，互卦推演，体用生克定吉凶
-- **生辰起卦** — 公历/农历双输入，年月日时法起终身卦
-- **姓名起卦** — 姓名笔画数起卦，繁体康熙字典笔画标准，终身卦解读
-- **六十四卦全解** — 涵盖《易经》全部六十四卦，含卦辞、爻辞
-- **精美动画** — 铜钱抛掷、逐爻绘制等流畅动画
-- **掷筊问杯** — 传统筊杯掷六次，圣杯/笑杯/阴杯判定，得六十四卦
-- **掐指小六壬** — 左手掌诀月日时推算，六神断吉凶，3 秒出结果
-- **交叉起卦** — 姓名 + 生辰八字合参，看名字与命格是否契合
-- **五格姓名学** — 天格/人格/地格/总格/外格 81 数理 + 三才配置
-- **白话解读** — 每卦一句白话总结，普通人也能看懂卦象含义
-- **PWA 离线版** — 手机端一键安装到桌面，断网也能占卜
-- **本地运行** — 纯前端应用，双击 index.html 即用，零依赖
+公历和农历输入年份均为 1900–2100。小时按当地 24 小时制填写。手填小六壬农历时辰使用 1–12，子时为 1，亥时为 12。过午夜按当地日历换日。公历换算已对照[香港天文台 1901–2100 年历表](https://www.hko.gov.hk/tc/gts/time/conversion.htm)。传统推演有不同流派，程序按内置规则演示。
 
----
+## 收藏和隐私
 
-## 📁 项目结构
+“收藏卦象”只保存日期、方式、卦签编号和变卦编号，最多 30 条。同日同方式的相同卦签会合并。点击右上角的“藏卦簿”查看或删除。未点击收藏的结果不会写入藏卦簿。禁用本地存储时，页面会提示收藏仅在本页有效。
 
-`
-AskTheOracle/
-  index.html              # 应用入口
-  manifest.json           # PWA 清单
-  sw.js                   # Service Worker（离线缓存）
-  icon.svg                # PWA 图标
-  css/
-    style.css             # 全局样式
-  js/
-    app.js                # 主逻辑（含交叉起卦+五格+小六壬）
-    gua-data.js           # 六十四卦数据
-    plain-data.js         # 白话解卦数据
-    stroke-data.js        # 姓名笔画数据库
-    animation.js          # 动画控制
-  docs/                   # 文档
-  research/               # 研究资料
-  reports/                # 验收报告
-  versions/               # 版本归档
-    A0.2/                 #   项目初始化
-    A0.3/                 #   铜钱+梅花双模式
-    A0.4/                 #   姓名起卦
-    A0.5/                 #   体验打磨
-    A0.6/                 #   PWA 移动端
-    A0.7/                 #   掷筊+白话
-    A0.8.5/               #   交叉+小六壬+五格（当前）
-  .github/                # 社区规范
-  LICENSE                 # AGPL v3
-  CONTRIBUTING.md
-  CODE_OF_CONDUCT.md
-  SECURITY.md
-  CHANGELOG.md
-`
+输入的姓名、生辰不会写入收藏或导出图片。图片只在本机生成。浏览器可能自行保存表单或下载记录。直接打开本地文件时，存储行为由浏览器决定，换目录或换浏览器后可能看不到之前的收藏。应用不向服务器提交起卦数据。
 
----
+## 本地开发与验收
 
-## 🗺️ 路线图
+页面使用原生 HTML、CSS 和 JavaScript，无需构建。测试离线缓存时需使用 HTTPS 或本机 HTTP 服务，在项目根目录运行以下命令，然后打开 http://localhost:8080/ 。
 
-| 阶段 | 内容 | 状态 |
-|------|------|------|
-| **A 0.2** | 项目初始化 · 资料研究 · 架构设计 | ✅ 已冻结 |
-| **A 0.3** | 铜钱掷爻 + 梅花易数双模式 | ✅ 已冻结 |
-| **A 0.4** | 姓名起卦 + 笔画数据库 | ✅ 已冻结 |
-| **A 0.5** | 动画音效 + 分享功能 + 体验打磨 | ✅ 已冻结 |
-| **A 0.6** | PWA 移动端 -- 一键安装到桌面，离线可用 | ✅ 已冻结 |
-| **A 0.7** | 掷筊问杯 + 白话解卦 -- 第六种起卦模式，64 卦白话 | ✅ 已冻结 |
-| **A 0.8.5** | 交叉起卦 + 掐指小六壬 + 五格姓名学 -- 八模式就绪 | ✅ 已发布 |
+```sh
+python -m http.server 8080 --bind 127.0.0.1
+```
 
----
+计算测试只需 Node.js 20 或更新版本。浏览器测试另需 Playwright 和 Chromium。
 
-## 🚀 快速开始
+```sh
+node --test tests/calculations.mjs
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node --test tests/modes.mjs tests/pwa.mjs
+```
 
-### 桌面端
-`ash
-# 直接打开
-双击 index.html 即可在浏览器中使用
-`
+`CHROMIUM_PATH` 可以指定兼容的浏览器可执行文件。`ORACLE_URL` 可以让界面测试直接验收部署地址或解压后的 `index.html`。离线缓存测试使用独立本地服务器。更新资源时同步修改 `sw.js` 中的版本和预缓存清单。
 
-### PWA 安装到手机
-`ash
-# 1. 部署到任意静态服务器（Vercel / GitHub Pages / Netlify）
-# 2. 手机浏览器打开 URL
-# 3. Chrome -> "添加到主屏幕" / Safari -> "添加到主屏幕"
-# 4. 桌面出现天问图标，之后断网也能用
-`
+[验收记录](reports/acceptance-A0.9.0.md) · [历史版本](versions/) · [贡献指南](CONTRIBUTING.md)
 
-### 本地开发
-`ash
-python -m http.server 8080
-# 打开 http://localhost:8080
-`
-
----
-
-## 📜 许可证
-
-GNU Affero General Public License v3.0
+项目沿用 [GNU AGPL v3 或后续版本](LICENSE)，[完整许可文本](COPYING)随源码和离线版提供。

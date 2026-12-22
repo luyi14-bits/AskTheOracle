@@ -5,9 +5,8 @@
  * Licensed under GNU AGPL v3.0
  *
  * 编码规则:
- *   - 初爻=LSB (bit 0), 上爻=MSB (bit 5)
  *   - 阳爻=1, 阴爻=0
- *   - binary 字段为 6 位字符串，初爻在最右
+ *   - binary 先上卦、后下卦，卦内从下往上。六位依次为四、五、上、初、二、三爻。
  *   - Unicode 卦符: U+4DC0 ~ U+4DFF (通行本卦序)
  *   - 八卦符号: U+2630 ~ U+2637
  * 

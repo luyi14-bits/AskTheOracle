@@ -81,7 +81,7 @@ const Animation = {
         if (result.type === 'shengbei') {
             el.classList.add('jiaobei-shengbei');
             cup1.textContent = '◠';
-            cup2.textContent = '◠';
+            cup2.textContent = '◡';
         } else if (result.type === 'xiaobei') {
             el.classList.add('jiaobei-xiaobei');
             cup1.textContent = '◡';
@@ -89,7 +89,7 @@ const Animation = {
         } else {
             el.classList.add('jiaobei-yinbei');
             cup1.textContent = '◠';
-            cup2.textContent = '◡';
+            cup2.textContent = '◠';
         }
 
         el.appendChild(cup1);
