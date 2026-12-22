@@ -1,4 +1,5 @@
-/* 天问 · 夜观星象 | AGPL-3.0-or-later */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* 天问 · 夜观星象 */
 @font-face {
     font-family: TianwenBrush;
     src: url("../vendor/type/ma.woff2") format("woff2");
@@ -501,11 +502,7 @@ dialog::backdrop { background: #030d10c7; }
 }
 @media (prefers-reduced-motion: no-preference) {
     .coin-art, .mode-art { animation: enter .56s ease-out both; }
-    .coin-flip, .jiaobei-result { animation: reveal .34s ease-out both; }
-    .consultation:has(.btn-primary:disabled) .wheel { animation: turn 2.64s ease-in-out; }
-    @keyframes turn { to { transform: rotate(90deg); } }
     @keyframes enter { from { opacity: .1; transform: translateY(-10px) scale(.9); } }
-    @keyframes reveal { from { opacity: 0; transform: translateY(-16px) rotateX(120deg); } }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }

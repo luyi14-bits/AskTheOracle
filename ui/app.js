@@ -2,7 +2,7 @@
  * AskTheOracle — 主逻辑
  *
  * Copyright (C) 2026 天问 (AskTheOracle)
- * Licensed under GNU AGPL v3.0
+ * SPDX-License-Identifier: LicenseRef-MITNC-1.0
  */
 
 // --- 农历转换模块 ---
@@ -157,11 +157,11 @@ var COMPOUND_SURNAMES = {
 };
 
 function castOnce() {
-    const coins = [Math.random(), Math.random(), Math.random()];
-    const heads = coins.filter(c => c >= 0.5).length;
+    const coins = Array.from({length: 3}, () => Math.random() >= 0.5);
+    const heads = coins.filter(Boolean).length;
     const type = (heads === 2 || heads === 0) ? 'yang' : 'yin';
     const changing = (heads === 3 || heads === 0);
-    return { type, changing, value: (type === 'yang' ? 1 : 0) };
+    return { type, changing, coins, value: (type === 'yang' ? 1 : 0) };
 }
 
 function castJiaoBei() {
@@ -278,40 +278,6 @@ function ensureAudio() {
     return audioCtx;
 }
 
-function playCastSound() {
-    try {
-        var ctx = ensureAudio();
-        if (!ctx) return;
-        var o = ctx.createOscillator();
-        var g = ctx.createGain();
-        o.connect(g);
-        g.connect(ctx.destination);
-        o.frequency.value = 800;
-        o.type = 'sine';
-        g.gain.setValueAtTime(0.08, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
-        o.start();
-        o.stop(ctx.currentTime + 0.1);
-    } catch(e) { console.warn('[audio] playCastSound failed:', e); }
-}
-
-function playChangingSound() {
-    try {
-        var ctx = ensureAudio();
-        if (!ctx) return;
-        var o = ctx.createOscillator();
-        var g = ctx.createGain();
-        o.connect(g);
-        g.connect(ctx.destination);
-        o.frequency.value = 1200;
-        o.type = 'sine';
-        g.gain.setValueAtTime(0.08, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
-        o.start();
-        o.stop(ctx.currentTime + 0.2);
-    } catch(e) { console.warn('[audio] playChangingSound failed:', e); }
-}
-
 // 每个子模式独立保留本页结果。输入内容仅留在内存中。
 const readings = new Map();
 const elById = id => document.getElementById(id);
@@ -326,7 +292,6 @@ const modeInfo = {
     jiaobei: ['jiaobei-controls', '掷筊问杯', '连掷六次，从初爻到上爻，记录每一次杯象。'],
     liuren: ['liuren-controls', '掐指小六壬', '按月、日、时三步推算。农历时辰编号从子时 1 到亥时 12。']
 };
-let castingToken = 0;
 let visibleReading = null;
 
 function readingKey() {
@@ -360,6 +325,7 @@ function refreshDate() {
 }
 
 function clearStage() {
+    RitualPlayer.cancel();
     visibleReading = null;
     const display = elById('gua-display');
     display.replaceChildren();
@@ -375,10 +341,25 @@ function clearStage() {
 }
 
 function showReading(key, result, restore = false) {
-    if (!result.castDate) result.castDate = Journal.day();
-    readings.set(key, result);
     if (key !== readingKey()) return;
     clearStage();
+    if (!result.castDate) result.castDate = Journal.day();
+    if (restore) presentReading(key, result, true);
+    else RitualPlayer.play(key, result, () => presentReading(key, result, false));
+}
+
+function presentReading(key, result, restore) {
+    if (key !== readingKey()) return;
+    if (key === 'daily' && result.castDate !== Journal.day()) {
+        readings.delete('daily');
+        clearStage();
+        elById('messages').textContent = '已过午夜，请重新查看今日一卦。';
+        return;
+    }
+    readings.set(key, result);
+    if (key === 'tongqian' || key === 'jiaobei') {
+        elById(key === 'tongqian' ? 'btn-cast' : 'btn-jiaobei').textContent = '再掷一卦';
+    }
     visibleReading = { key, result };
     const display = elById('gua-display');
     const section = elById('result');
@@ -443,7 +424,6 @@ function restoreReading() {
 
 function switchMode(mode) {
     if (!Object.hasOwn(modeInfo, mode)) return;
-    castingToken++;
     currentMode = mode;
     for (const [id, [controls]] of Object.entries(modeInfo)) {
         const tab = elById('tab-' + id);
@@ -456,7 +436,6 @@ function switchMode(mode) {
     elById('dial-art').setAttribute('href', '#art-' + mode);
     elById('liuren-tab-lunar').setAttribute('aria-pressed', String(currentLiurenSubMode === 'lunar'));
     elById('liuren-tab-solar').setAttribute('aria-pressed', String(currentLiurenSubMode === 'solar'));
-    elById('btn-cast').disabled = elById('btn-jiaobei').disabled = false;
     elById('btn-cast').textContent = readings.has('tongqian') ? '再掷一卦' : '掷爻起卦';
     elById('btn-jiaobei').textContent = readings.has('jiaobei') ? '再掷一卦' : '掷杯';
     refreshDate();
@@ -470,42 +449,11 @@ function castFromLines(key, yaoLines, cups) {
     showReading(key, { benGua, bianGua, changingIndices, focus, yaoLines, cups });
 }
 
-async function animatedCast(key, button) {
-    const token = ++castingToken;
-    const cups = key === 'jiaobei' ? [] : null;
-    const lines = [];
-    const display = elById('gua-display');
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    clearStage();
-    button.disabled = true;
-    if (cups) display.className = 'cups';
-    try {
-        for (let i = 0; i < 6; i++) {
-            button.textContent = (cups ? '掷杯' : '掷爻') + ' · ' + (i + 1) + ' / 6';
-            if (cups) {
-                const cup = castJiaoBei();
-                cups.push(cup);
-                lines.push(cup.yao);
-                Animation.animateJiaobei(display, cup);
-            } else {
-                const line = castOnce();
-                lines.push(line);
-                Animation.animateCoinFlip(display, line);
-                if (!reduced) {
-                    playCastSound();
-                    if (line.changing) setTimeout(() => { if (token === castingToken) playChangingSound(); }, 180);
-                }
-            }
-            if (!reduced) await new Promise(resolve => setTimeout(resolve, cups ? 620 : 440));
-            if (token !== castingToken) return;
-        }
-        castFromLines(key, lines, cups);
-    } finally {
-        if (token === castingToken) {
-            button.disabled = false;
-            button.textContent = '再掷一卦';
-        }
-    }
+function castSix(key) {
+    // 一次确定结果。跳过、重播及不同帧率都不再取随机数。
+    const cups = key === 'jiaobei' ? Array.from({length: 6}, castJiaoBei) : null;
+    const lines = cups ? cups.map(cup => cup.yao) : Array.from({length: 6}, castOnce);
+    castFromLines(key, lines, cups);
 }
 
 function showDateLimit() {
@@ -627,17 +575,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = event.currentTarget;
         const enabled = button.getAttribute('aria-pressed') === 'false';
         button.setAttribute('aria-pressed', String(enabled));
-        button.title = enabled ? '关闭掷爻音效' : '打开掷爻音效';
+        button.title = enabled ? '关闭起卦音效' : '打开起卦音效';
+        if (!enabled) RitualPlayer.mute();
     });
     onClick('btn-read', openReading);
+    onClick('btn-replay', () => {
+        if (visibleReading) showReading(visibleReading.key, visibleReading.result);
+    });
     onClick('btn-top', returnToDial);
     const topButton = elById('btn-top');
     const reading = elById('result');
     window.addEventListener('scroll', () => {
         topButton.hidden = !visibleReading || reading.getBoundingClientRect().top > 32;
     }, { passive: true });
-    onClick('btn-cast', event => animatedCast('tongqian', event.currentTarget));
-    onClick('btn-jiaobei', event => animatedCast('jiaobei', event.currentTarget));
+    onClick('btn-cast', () => castSix('tongqian'));
+    onClick('btn-jiaobei', () => castSix('jiaobei'));
     onClick('btn-daily-cast', () => {
         const now = new Date();
         // Use local calendar components so daylight-saving changes cannot shift the day.
@@ -705,7 +657,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     elById('main-stage').addEventListener('click', event => {
         if (!event.target.closest('.btn-primary')) return;
-        if (visibleReading || elById('messages').textContent) return;
+        if (visibleReading || !elById('motion').hidden || elById('messages').textContent) return;
         const invalid = [...document.querySelectorAll('input.error')].find(input => input.offsetWidth > 0);
         if (!invalid) return;
         if (!elById('messages').textContent) {

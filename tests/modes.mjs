@@ -318,13 +318,13 @@ scenario('收藏超过 30 条时只淘汰最早的一条', async page => {
 scenario('掷爻动画中切换到灵签，旧计时器不会改写结果', async page => {
     await page.clock.install();
     await page.click('#btn-cast');
-    await page.locator('#gua-display .coin-flip').first().waitFor();
+    await page.locator('#motion[data-scene=tongqian] canvas').first().waitFor();
     await page.click('#tab-lot');
     await page.click('#btn-lot-cast');
     const got = await result(page);
-    await page.clock.runFor(4000);
+    await page.clock.runFor(5200);
     assert.deepEqual(await result(page), got);
-    assert.equal(await page.locator('#gua-display .coin-flip').count(), 0);
+    assert.equal(await page.locator('#motion[data-scene=tongqian] canvas').count(), 0);
     await page.click('#tab-tongqian');
     assert.equal(await page.locator('#result').isVisible(), false);
     assert.ok(await page.locator('#btn-cast').isEnabled());
@@ -423,8 +423,9 @@ scenario('农历日期、音效开关、返回盘面和再次阅读', async page
     assert.equal(await page.locator('#btn-sound').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.evaluate(() => ensureAudio()), null);
     await page.click('#btn-cast');
-    await page.waitForSelector('#gua-display .coin-flip');
+    await page.waitForSelector('#motion[data-scene=tongqian] canvas');
     assert.equal(await page.locator('.coin-art').isVisible(), false);
+    await page.click('#btn-skip');
     const reading = await result(page);
     await page.click('#btn-top');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'prompt');

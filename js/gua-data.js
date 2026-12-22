@@ -2,7 +2,7 @@
  * AskTheOracle — 六十四卦完整数据
  *
  * Copyright (C) 2026 天问 (AskTheOracle)
- * Licensed under GNU AGPL v3.0
+ * SPDX-License-Identifier: LicenseRef-MITNC-1.0
  *
  * 编码规则:
  *   - 阳爻=1, 阴爻=0

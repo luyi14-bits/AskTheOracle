@@ -2,7 +2,7 @@
 <!--
   AskTheOracle — 天问
   Copyright (C) 2026 天问 (AskTheOracle)
-  Licensed under GNU AGPL v3.0
+  SPDX-License-Identifier: LicenseRef-MITNC-1.0
 -->
 <html lang="zh-CN">
 <head>
@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="ui/base.css">
     <link rel="stylesheet" href="ui/ritual.css">
     <link rel="stylesheet" href="ui/reading.css">
+    <link rel="stylesheet" href="ui/motion.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#071421">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -97,7 +98,7 @@
                 <div><p id="lunar-today"></p><p id="today"></p></div>
             </div>
             <div class="tools">
-                <button id="btn-sound" class="link-button" aria-label="掷爻音效" title="关闭掷爻音效" aria-pressed="true">
+                <button id="btn-sound" class="link-button" aria-label="起卦音效" title="关闭起卦音效" aria-pressed="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M3 9h4l5-4v14l-5-4H3Z"/>
                         <path class="waves" d="M15.5 8a6 6 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"/>
@@ -328,6 +329,17 @@
                 </div>
             </div>
 
+            <section id="motion" hidden aria-labelledby="motion-caption">
+                <div class="motion-disc">
+                    <canvas id="ritual-canvas" width="1" height="1" aria-hidden="true"></canvas>
+                </div>
+                <h2 id="motion-caption" aria-live="polite"></h2>
+                <div class="motion-meter" aria-hidden="true"><span id="motion-progress"></span></div>
+                <button id="btn-skip" class="link-button">
+                    跳过动画<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 10 7-10 7zm15 0v14"/></svg>
+                </button>
+            </section>
+
             <nav id="mode-tabs" aria-label="起卦方式">
                 <button id="tab-tongqian" class="mode-tab active" aria-pressed="true"><svg aria-hidden="true"><use href="#art-tongqian"/></svg>铜钱掷爻</button>
                 <button id="tab-daily" class="mode-tab"><svg aria-hidden="true"><use href="#art-daily"/></svg>每日一卦</button>
@@ -342,6 +354,9 @@
             <!-- 结果区 -->
             <section id="result" class="hidden" tabindex="-1" aria-labelledby="gua-name">
                 <div id="gua-name"></div>
+                <button id="btn-replay" class="link-button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 .7 6M4 4v6h6"/></svg>重播动画
+                </button>
                 <div id="gua-symbol"></div>
                 <div id="gua-interpretation"></div>
                 <div class="action-row">
@@ -359,9 +374,11 @@
         <footer>
             <span id="offline-status" role="status"></span>
             <span>仅供娱乐，请勿据此作出人生决策</span>
-            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.11.0 · 源码</a>
+            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.12.0 · 源码</a>
+            <a href="LICENSE" download="AskTheOracle-MITNC-1.0.txt">MITNC-1.0</a>
         </footer>
     </div>
+    <button id="edition-update" hidden>新版动画已就绪，点此刷新</button>
     <dialog id="journal" aria-labelledby="journal-title">
         <div class="dialog-head">
             <h2 id="journal-title">藏卦簿</h2>
@@ -396,6 +413,11 @@
     <script src="js/stroke-data.js"></script>
     <script src="ui/dial.js"></script>
     <script src="js/journal.js"></script>
+    <script src="ui/motion.js"></script>
+    <script src="ui/daily.js"></script>
+    <script src="ui/lot.js"></script>
+    <script src="ui/forms.js"></script>
+    <script src="ui/toss.js"></script>
     <script src="ui/app.js"></script>
 </body>
 </html>

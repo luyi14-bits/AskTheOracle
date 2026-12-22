@@ -13,6 +13,7 @@ const prefix = '/AskTheOracle/'
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
     '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
 const files = ['index.html', 'ui/base.css', 'ui/ritual.css', 'ui/app.js', 'ui/dial.js',
+    'ui/motion.css', 'ui/motion.js', 'ui/daily.js', 'ui/lot.js', 'ui/forms.js', 'ui/toss.js', 'LICENSE',
     'js/stroke-data.js', 'js/plain-data.js', 'js/gua-data.js', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'art/coins.svg', 'art/night.webp', 'art/night-portrait.webp',
   'ui/reading.css', 'vendor/type/ma.woff2', 'vendor/type/noto.woff2',
     'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.json']
@@ -42,7 +43,7 @@ const server = createServer((req, res) => {
         body = body.toString().replace(/(const cacheName = prefix \+ ')[^']+/, '$1' + revision)
     }
     res.setHeader('Cache-Control', 'no-store')
-    res.setHeader('Content-Type', types[extname(file)])
+    res.setHeader('Content-Type', types[extname(file)] || 'text/plain; charset=utf-8')
     if (file === 'index.html') res.setHeader('X-Revision', revision)
     res.end(body)
 })

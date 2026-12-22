@@ -2,7 +2,7 @@
 
 一款用浏览器就能玩的中文起卦小工具。选一种方式，查看卦象、爻辞和白话解读。所有计算都在设备上完成，无需账户、API 密钥或后端。
 
-**[在线体验](https://luyi14-bits.github.io/AskTheOracle/)** · [下载 A 0.11.0 离线版](https://github.com/luyi14-bits/AskTheOracle/releases/download/vA.0.11.0/AskTheOracle-A0.11.0-Offline.zip) · [更新记录](CHANGELOG.md)
+**[在线体验](https://luyi14-bits.github.io/AskTheOracle/)** · [下载 A 0.12.0 离线版](https://github.com/luyi14-bits/AskTheOracle/releases/download/vA.0.12.0/AskTheOracle-A0.12.0-Offline.zip) · [更新记录](CHANGELOG.md)
 
 ![天问 A 0.11.0 桌面首页，青金山水与铜钱星盘](docs/home-A0.11.0.png)
 
@@ -10,17 +10,29 @@
 
 ## 开始使用
 
-- **电脑离线使用**　下载 ZIP，完整解压后双击 `index.html`。请保留同目录中的脚本、样式、图标和插画。校验文件在[发布页](https://github.com/luyi14-bits/AskTheOracle/releases/tag/vA.0.11.0)。
+- **电脑离线使用**　下载 ZIP，完整解压后双击 `index.html`。请保留同目录中的脚本、样式、图标和插画。校验文件在[发布页](https://github.com/luyi14-bits/AskTheOracle/releases/tag/vA.0.12.0)。
 - **手机离线使用**　用浏览器打开[在线版](https://luyi14-bits.github.io/AskTheOracle/)，首次保持联网，等待资源加载完成，再从浏览器菜单添加到主屏幕。可在飞行模式下重开确认。隐私浏览和清理网站数据可能移除离线缓存。
 - **已有旧版**　联网重新打开，若仍显示旧界面，请关闭该站点的其他标签页后再刷新。收藏只存在当前浏览器的站点存储中，清除站点数据会移除它们。
 
+## 起卦动画
+
+| 每日一卦 · 日出 | 每日一卦 · 成卦 | 灵签 · 摇筒 | 灵签 · 揭签 |
+| --- | --- | --- | --- |
+| ![日出](docs/daily39-A0.12.0.webp) | ![六爻成卦](docs/daily95-A0.12.0.webp) | ![摇动签筒](docs/lot7-A0.12.0.webp) | ![签面](docs/lot95-A0.12.0.webp) |
+
+选好玩法后点击起卦。每日一卦从星夜走到日出，六爻从初爻往上出现。灵签从签筒中翻出一支，签面和解签使用相同的编号、卦名和六爻。铜钱与筊杯按六次实际落面翻转，梅花、四柱、姓名、小六壬各有一段和计算结果对应的画面。
+
+- 按 Esc 或点“跳过动画”立即看结果。点解签标题下的“重播动画”会重现刚才那一卦。想抽新签请点“抽一支签”。
+- 切换玩法会取消正在播放的动画。暂时离开网页或打开藏卦簿，动画会暂停。
+- 系统开启“减少动态效果”后会直接出现解签，重播入口随之隐藏。音效与动画都不需要联网。
+
 ## 首页与阅读
 
-首页显示设备所在地的公历日期、对应的农历年月日和时辰，计算日期时不需要定位。点右上角的扬声器可开关本页的掷爻音效。系统开启减少动态效果时，页面会跳过掷爻动画和相关音效。
+首页显示设备所在地的公历日期、对应的农历年月日和时辰，计算日期时不需要定位。点右上角的扬声器可开关本页的起卦音效。
 
 从星盘下方的八个图标切换玩法。手机上分两行显示，宽屏会将命盘输入区放在星盘右侧。解签较长时，可点右边的向上箭头回到盘面，或点“查看本次解签”回到原来的结果。
 
-[手机首页预览](docs/mobile-A0.11.0.png) · [天问 A 0.11.0 验收记录](reports/acceptance-A0.11.0.md)
+[手机首页预览](docs/mobile-A0.11.0.png) · [天问 A 0.12.0 验收记录](reports/acceptance-A0.12.0.md)
 
 ## 八种入口
 
@@ -84,9 +96,13 @@ node --test tests/*.mjs
 
 `CHROMIUM_PATH` 可以指定兼容的浏览器可执行文件。`ORACLE_URL` 可以让界面测试直接验收部署地址或解压后的 `index.html`。离线缓存测试使用独立本地服务器。更新资源时同步修改 `sw.js` 中的版本和预缓存清单。
 
-[验收记录](reports/acceptance-A0.11.0.md) · [历史版本](versions/) · [贡献指南](CONTRIBUTING.md)
+[验收记录](reports/acceptance-A0.12.0.md) · [历史版本](versions/) · [贡献指南](CONTRIBUTING.md)
 
-项目沿用 [GNU AGPL v3 或后续版本](LICENSE)，[完整许可文本](COPYING)随源码和离线版提供。
+## 许可
+
+自 A 0.12.0 起，天问项目自有代码与素材采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。该许可对 Anthropic 及条款列明的相关方设有限制，属于源码可见许可。请阅读第 2 条了解适用范围。转发项目副本时请附带完整许可文本。
+
+历史标签、已发布的旧版本和 `versions/` 归档保留原有授权。第三方历法库及字体继续按各自许可证分发。
 
 节气与干支换算采用 [6tail/lunar-javascript 1.7.9](https://github.com/6tail/lunar-javascript)，[MIT 许可](vendor/lunar-1.7.9/LICENSE)与原始脚本一并保存在本地。运行中无需加载第三方 CDN。
 

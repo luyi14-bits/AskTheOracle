@@ -1,4 +1,5 @@
-/* 天问 · 手动收藏及卡片导出，AGPL-3.0-or-later */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* 天问 · 手动收藏及卡片导出 */
 const Journal = (() => {
     const key = 'AskTheOracle:book:1';
     const labels = {

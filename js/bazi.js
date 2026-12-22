@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* 天问 · 出生时间与四柱。节气由 lunar-javascript 1.7.9 按东八区计算。 */
 const Bazi = (() => {
     const minuteMs = 60000;

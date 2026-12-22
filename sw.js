@@ -1,16 +1,17 @@
 /* 天问 · AskTheOracle — Service Worker
    Copyright (C) 2026 天问 (AskTheOracle)
-   Licensed under GNU AGPL v3.0 */
+   SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 
 const scope = self.registration.scope;
 const prefix = 'asktheoracle:' + scope + ':';
-const cacheName = prefix + 'A0.11.0';
+const cacheName = prefix + 'A0.12.0';
 const home = new URL('index.html', scope).href;
 const files = new Set([
   'ui/base.css', 'ui/ritual.css', 'art/coins.svg', 'art/night.webp', 'art/night-portrait.webp',
   'ui/reading.css', 'vendor/type/ma.woff2', 'vendor/type/noto.woff2',
   'js/gua-data.js', 'js/plain-data.js', 'js/stroke-data.js',
-  'ui/dial.js', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'ui/app.js',
+  'ui/dial.js',
+    'ui/motion.css', 'ui/motion.js', 'ui/daily.js', 'ui/lot.js', 'ui/forms.js', 'ui/toss.js', 'LICENSE', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'ui/app.js',
   'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'
 ].map(path => new URL(path, scope).href));
 

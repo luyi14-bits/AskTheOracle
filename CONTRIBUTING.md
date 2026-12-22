@@ -31,6 +31,12 @@ python -m http.server 8080
 ui/
 ├── app.js           # Mode routing, casting and result rendering
 ├── dial.js          # Lines, cups and the six-position dial
+├── motion.js        # Playback, cancellation, replay and sound
+├── motion.css       # Responsive animation stage
+├── daily.js         # Sunrise and six lines
+├── lot.js           # Shaking, drawing and revealing a stick
+├── forms.js         # Blossom, chart, brush and six palaces
+├── toss.js          # Coins and divination blocks
 ├── base.css         # Shared layouts
 ├── ritual.css       # Stage, responsive controls and navigation
 └── reading.css      # Readings, charts and journal
@@ -45,4 +51,4 @@ js/
 
 ## License
 
-By contributing, you agree that your code will be licensed under the AGPL v3.0.
+By contributing, you agree to license your contributions under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Preserve the separate notices for any third-party materials.

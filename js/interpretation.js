@@ -1,4 +1,5 @@
-/* 天问 · 结果、收藏与长图共用的解签内容，AGPL-3.0-or-later */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* 天问 · 结果、收藏与长图共用的解签内容 */
 const Readings = (() => {
     const headings = [
         ['work', '工作与学业'], ['love', '感情与相处'], ['money', '钱财与取舍'],
@@ -213,7 +214,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
             status.textContent = '正在更新离线资源，请稍候…';
             navigator.serviceWorker.addEventListener('controllerchange', ready, {once: true});
             if (window.caches) caches.keys().then(names => {
-                if (names.includes('asktheoracle:' + new URL('./', location.href).href + ':A0.11.0')) ready();
+                if (names.includes('asktheoracle:' + new URL('./', location.href).href + ':A0.12.0')) ready();
             }).catch(() => {});
         }
     }, {once: true});

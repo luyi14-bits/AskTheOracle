@@ -1,4 +1,5 @@
-/* 天问 · 白话解签及逐爻释义，AGPL-3.0-or-later。
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
+/* 天问 · 白话解签及逐爻释义。
  * 卦序沿用 gua-data.js。每卦六条爻解从初爻排列到上爻。
  */
 const GUA_READINGS = {
