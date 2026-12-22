@@ -290,8 +290,13 @@ const BirthPanel = (() => {
         section.append(table);
         const master = pillars[2].stem;
         section.append(element('h4', '日主 · ' + master + pillars[2].elements[0]), element('p', masters[master]));
-        const distribution = Object.entries(counts).map(([key, value]) => key + ' ' + value).join('　');
-        section.append(element('p', distribution, 'elements'));
+        const distribution = element('p', '', 'elements');
+        for (const [key, value] of Object.entries(counts)) {
+            const group = element('span', key + ' ' + value);
+            group.dataset.element = key;
+            distribution.append(group);
+        }
+        section.append(distribution);
         section.append(element('p', '这里只数四柱表面的八个字，未计藏干和季节旺衰。某一项为零，不能据此断定需要补哪一行。', 'notice'));
         const expand = element('details', '');
         expand.append(element('summary', '看十神、藏干与排盘依据'));

@@ -10,217 +10,334 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self';">
     <title>天问 · AskTheOracle</title>
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/edition.css">
+    <link rel="stylesheet" href="ui/base.css">
+    <link rel="stylesheet" href="ui/ritual.css">
+    <link rel="stylesheet" href="ui/reading.css">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#101c20">
+    <meta name="theme-color" content="#071421">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+        <defs>
+            <symbol id="art-tongqian" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="24" cy="24" r="19.6"/>
+                    <circle cx="24" cy="24" r="16.2" stroke-width="1.6"/>
+                    <path d="M18.5 18.5h11v11h-11zM21 13h6m-6 22h6M13 21v6m22-6v6"/>
+                </g>
+                <path fill="currentColor" d="m15 13 2 2-2 2-2-2zm18 0 2 2-2 2-2-2zM15 31l2 2-2 2-2-2zm18 0 2 2-2 2-2-2z"/>
+            </symbol>
+            <symbol id="art-daily" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 33q5-1 12-12l6 8 7-11q8 13 15 14M22 29l-3 4m9-7 4 5M8 37h31m-25 4h13"/>
+                    <path d="M17.4 17.5A8 8 0 1 1 33 17m-8-12V2m-8 6-2-2m18 2 2-2M4 19h6a3 3 0 1 0-3-3m29 4h5a2.6 2.6 0 1 0-2.6-2.6"/>
+                    <path d="M20 17a5 5 0 1 1 9-3q-2-1-4 3l-2 4z" fill="currentColor" stroke="none"/>
+                </g>
+            </symbol>
+            <symbol id="art-lot" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 19 8 8l5-2 6 13M21.5 19V3h5v16M29 19l6-13 5 2-6 11"/>
+                    <path d="M10 19h28l-4 23q-10 3-20 0zM11 23h26m-23 15q10 2 20 0"/>
+                    <path d="m24 26 4 5-4 5-4-5z" fill="currentColor" fill-opacity=".24"/>
+                </g>
+            </symbol>
+            <symbol id="art-meihua" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 13c-1-12 14-12 13 0 11-5 16 9 4 12 8 10-5 17-10.5 7C22 42 9 35 17 25 5 22 10 8 21 13Z"/>
+                    <path d="m27.5 21 .1-5m0 5 5-1.5m-5 1.5 3 4.5m-3-4.5-3 4.5m3-4.5-5-1.5"/>
+                    <path d="m4 44 11-8m-6 4-1-9m-4 13 13-6 10 2"/>
+                    <path fill="currentColor" d="M8 31q-6-2-4-8 6 1 4 8Zm16 9q6-4 12 0-6 6-12 0Z" stroke-width="1.6"/>
+                </g>
+            </symbol>
+            <symbol id="art-birth" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 11q11 3 26-2v27q-14 5-26 2zM8 5v3m0 33v3M40 3v3m0 33v3"/>
+                    <rect x="5" y="8" width="6" height="33" rx="2"/>
+                    <rect x="37" y="6" width="6" height="33" rx="2"/>
+                    <path d="M30 17v11m-6-10v14m-6-14v6"/>
+                    <path fill="currentColor" stroke="none" d="M16 29h4v4h-4z"/>
+                </g>
+            </symbol>
+            <symbol id="art-name" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 24 36 6q2-2 5 1t0 5L24 30zM22 21l5 6m7-18 5 5M19 24Q10 25 10 33q0 4-6 7 17 0 20-10"/>
+                    <path fill="currentColor" stroke="none" d="M5 40q9-3 11-10 2 3-1 6 5-1 8-5-3 8-18 9Zm11 3q16-9 26-6l-2 3q-8-3-24 3Z"/>
+                    <path fill="currentColor" stroke="none" d="m12 5 1.8 5.2L19 12l-5.2 1.8L12 19l-1.8-5.2L5 12l5.2-1.8z"/>
+                </g>
+            </symbol>
+            <symbol id="art-jiaobei" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path fill="currentColor" fill-opacity=".16" d="M8 31C-2 21 8 2 28 5q2 0 0 2Q14 12 10 31q-.4 2-2 0Z"/>
+                    <path d="M8 23q0-9 11-14M17 39C29 50 48 36 42 16q-.5-2-2 0-3 15-23 21-2 .7 0 2Z"/>
+                    <path d="M17 39q20 1 25-20"/>
+                    <path fill="currentColor" stroke="none" d="m24 16 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+                </g>
+            </symbol>
+            <symbol id="art-liuren" viewBox="0 0 48 48">
+                <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 43v-5C12 36 7 31 6 24q-1-4 3-4 2 0 4 4l2 2 4-4-7-8q-3-4 1-5 2-1 4 1l6 6V6a3 3 0 0 1 6 0v12l3-10a3 3 0 0 1 5 2l-2 12 3-5q3-4 5 0l-3 10q-1 8-8 12v4"/>
+                    <path d="M15 26q4 2 8-5c2-3 6 0 4 3l-5 6q4 1 5 5M16 40h16"/>
+                    <path fill="currentColor" stroke="none" d="m6 2 1.2 3.8L11 7 7.2 8.2 6 12 4.8 8.2 1 7l3.8-1.2z"/>
+                </g>
+            </symbol>
+        </defs>
+    </svg>
     <div id="app">
         <header>
             <div class="wordmark"><h1>天问</h1><span class="seal" aria-hidden="true">易</span></div>
-            <p id="today"></p>
-            <button id="btn-journal" class="link-button" aria-haspopup="dialog">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
-                藏卦簿
-            </button>
+            <div class="calendar">
+                <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <path d="M29 28A15 15 0 0 1 13 4a16 16 0 1 0 16 24" fill="currentColor"/>
+                    <path d="m27 5 1.8 6.2L35 13l-6.2 1.8L27 21l-1.8-6.2L19 13l6.2-1.8Z" fill="currentColor"/>
+                </svg>
+                <div><p id="lunar-today"></p><p id="today"></p></div>
+            </div>
+            <div class="tools">
+                <button id="btn-sound" class="link-button" aria-label="掷爻音效" title="关闭掷爻音效" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+                        <path class="waves" d="M15.5 8a6 6 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"/>
+                        <path class="mute" d="m16 10 5 5m-5 0 5-5"/>
+                    </svg>
+                </button>
+                <button id="btn-journal" class="link-button" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 5q0-2 2-2h14v15H6a2 2 0 0 0 0 4h14M4 5v15M8 3v15M12 3v8l2.5-2 2.5 2V3"/>
+                    </svg>
+                    藏卦簿
+                </button>
+            </div>
         </header>
 
         <main id="main-stage">
+            <div class="consultation">
+                <div id="ritual">
+                    <div class="dial" aria-hidden="true">
+                        <svg id="compass" viewBox="-220 -220 440 440">
+                            <defs>
+                                <linearGradient id="brass" x2=".2" y2="1">
+                                    <stop stop-color="#ffe8ac"/><stop offset=".48" stop-color="#d2a563"/>
+                                    <stop offset=".79" stop-color="#f8cf86"/><stop offset="1" stop-color="#ffefbd"/>
+                                </linearGradient>
+                                <radialGradient id="jade">
+                                    <stop stop-color="#24506a" stop-opacity=".36"/>
+                                    <stop offset=".58" stop-color="#061927" stop-opacity=".74"/>
+                                    <stop offset=".84" stop-color="#142a3e" stop-opacity=".87"/>
+                                    <stop offset="1" stop-color="#071a2a" stop-opacity=".48"/>
+                                </radialGradient>
+                                <g id="scale" stroke="currentColor" fill="none">
+                                    <path d="M0 -194v10" stroke-width="2"/>
+                                    <path id="notch" d="M0 -193v5" transform="rotate(2.5)"/>
+                                    <use href="#notch" transform="rotate(2.5)"/><use href="#notch" transform="rotate(5)"/>
+                                    <use href="#notch" transform="rotate(7.5)"/><use href="#notch" transform="rotate(10)"/>
+                                </g>
+                                <g id="wedge">
+                                    <use href="#scale"/><use href="#scale" transform="rotate(15)"/><use href="#scale" transform="rotate(30)"/>
+                                    <path d="M-41 -171Q0 -182 41 -171M-35 -121Q0 -131 35 -121" stroke="currentColor" fill="none" opacity=".5"/>
+                                    <path d="M0 -213 4 -203 0 -193 -4 -203Z" fill="url(#brass)"/>
+                                    <g transform="rotate(22.5)" stroke="currentColor">
+                                        <path d="M0 -184v27m0 14v27M0 -157l5 7-5 7-5-7Z" fill="none"/>
+                                        <path d="M0 -114l3 5-3 5-3-5Z" fill="currentColor"/>
+                                    </g>
+                                </g>
+                                <path id="solid" d="M-23 0h46v7h-46z"/>
+                                <path id="split" d="M-23 0h19v7h-19zm27 0h19v7h-19z"/>
+                            </defs>
+                            <g fill="none" stroke="url(#brass)">
+                                <circle r="202" opacity=".55"/><circle r="197" fill="url(#jade)" stroke-width="1.6"/>
+                                <circle r="182"/><circle r="119"/><circle r="114" stroke-width="1.4"/>
+                                <circle r="104" stroke-dasharray="1.5 5" opacity=".8"/>
+                            </g>
+                            <g class="wheel">
+                                <use href="#wedge" transform="rotate(0)"/>
+                                <use href="#wedge" transform="rotate(45)"/>
+                                <use href="#wedge" transform="rotate(90)"/>
+                                <use href="#wedge" transform="rotate(135)"/>
+                                <use href="#wedge" transform="rotate(180)"/>
+                                <use href="#wedge" transform="rotate(225)"/>
+                                <use href="#wedge" transform="rotate(270)"/>
+                                <use href="#wedge" transform="rotate(315)"/>
+                            </g>
+                            <!-- 先天八卦，初爻朝向盘心 -->
+                            <g fill="url(#brass)" class="trigrams">
+                                <g transform="rotate(0)"><use href="#solid" y="-139"/><use href="#solid" y="-151"/><use href="#solid" y="-163"/></g>
+                                <g transform="rotate(45)"><use href="#split" y="-139"/><use href="#solid" y="-151"/><use href="#solid" y="-163"/></g>
+                                <g transform="rotate(90)"><use href="#split" y="-139"/><use href="#solid" y="-151"/><use href="#split" y="-163"/></g>
+                                <g transform="rotate(135)"><use href="#split" y="-139"/><use href="#split" y="-151"/><use href="#solid" y="-163"/></g>
+                                <g transform="rotate(180)"><use href="#split" y="-139"/><use href="#split" y="-151"/><use href="#split" y="-163"/></g>
+                                <g transform="rotate(225)"><use href="#solid" y="-139"/><use href="#split" y="-151"/><use href="#split" y="-163"/></g>
+                                <g transform="rotate(270)"><use href="#solid" y="-139"/><use href="#split" y="-151"/><use href="#solid" y="-163"/></g>
+                                <g transform="rotate(315)"><use href="#solid" y="-139"/><use href="#solid" y="-151"/><use href="#split" y="-163"/></g>
+                            </g>
+                        </svg>
+                        <img class="coin-art" src="art/coins.svg" width="180" height="180" alt="">
+                        <svg class="mode-art" viewBox="0 0 48 48"><use id="dial-art" href="#art-tongqian"/></svg>
+                        <div id="gua-display"></div>
+                    </div>
+                    <h2 id="prompt" tabindex="-1">铜钱掷爻</h2>
+                    <p id="hint">默念所问之事，三枚铜钱连掷六次成卦。</p>
+                </div>
+                <div class="entry">
+                    <div id="messages" role="status"></div>
+                    <div id="daily-controls" class="hidden">
+                        <button id="btn-daily-cast" class="btn-primary">查看今日一卦</button>
+                    </div>
+                    <div id="lot-controls" class="hidden">
+                        <button id="btn-lot-cast" class="btn-primary">抽一支签</button>
+                    </div>
+                    <div id="birthday-controls" class="hidden">
+                        <div class="calendar-switch">
+                            <label><input name="calendar" type="radio" value="solar" checked> 公历</label>
+                            <label><input name="calendar" type="radio" value="lunar"> 农历</label>
+                            <label id="leap-choice" hidden><input id="birth-leap" type="checkbox"> 闰月</label>
+                        </div>
+                        <div class="birth-input-row">
+                            <label class="birth-input-group">年<input id="birth-year" type="number" min="1900" max="2100" placeholder="1990"></label>
+                            <label class="birth-input-group">月<input id="birth-month" type="number" min="1" max="12" placeholder="1"></label>
+                            <label class="birth-input-group">日<input id="birth-day" type="number" min="1" max="31" placeholder="1"></label>
+                            <label class="birth-input-group">时<input id="birth-hour" type="number" min="0" max="23" placeholder="0–23"></label>
+                            <label class="birth-input-group">分<input type="number" id="birth-minute" min="0" max="59" placeholder="00"></label>
+                        </div>
+                        <div id="birth-place" class="place"></div>
+                        <button id="btn-birth-cast" class="btn-primary">生辰起卦 · 排命盘</button>
+                    </div>
+
+                    <!-- 铜钱操作区 -->
+                    <div id="controls">
+                        <button id="btn-cast" class="btn-primary">掷爻起卦</button>
+                    </div>
+
+                    <!-- 梅花操作区 -->
+                    <div id="meihua-controls" class="hidden">
+                        <div class="meihua-input-row">
+                            <div class="meihua-input-group">
+                                <label for="input-num1">上卦数</label>
+                                <input type="number" id="input-num1" min="1" max="9999" placeholder="1-9999">
+                            </div>
+                            <div class="meihua-input-group">
+                                <label for="input-num2">下卦数</label>
+                                <input type="number" id="input-num2" min="1" max="9999" placeholder="1-9999">
+                            </div>
+                            <div class="meihua-input-group">
+                                <label for="input-num3">动爻数</label>
+                                <input type="number" id="input-num3" min="1" max="9999" placeholder="1-9999">
+                            </div>
+                        </div>
+                        <div class="meihua-btn-row">
+                            <button id="btn-meihua-random" class="btn-aux">随机起卦</button>
+                            <button id="btn-meihua-time" class="btn-aux">按现在起卦</button>
+                        </div>
+                        <button id="btn-meihua-cast" class="btn-primary">起卦</button>
+                    </div>
+
+                    <!-- 姓名起卦区 -->
+                    <div id="name-controls" class="hidden">
+                        <div class="name-input-row">
+                            <input type="text" id="input-name" aria-label="姓名" autocomplete="off" placeholder="请输入姓名（如：诸葛亮）" maxlength="10">
+                        </div>
+                        <button id="btn-name-cast" class="btn-primary">起卦</button>
+                        <button aria-expanded="false" aria-controls="birth-controls" id="btn-toggle-cross" class="btn-aux">交叉分析</button>
+                        <div id="birth-controls" class="hidden">
+                            <div class="birth-input-row">
+                                <div class="birth-input-group">
+                                    <label for="input-birth-year">年</label>
+                                    <input type="number" id="input-birth-year" min="1900" max="2100" placeholder="1990">
+                                </div>
+                                <div class="birth-input-group">
+                                    <label for="input-birth-month">月</label>
+                                    <input type="number" id="input-birth-month" min="1" max="12" placeholder="1">
+                                </div>
+                                <div class="birth-input-group">
+                                    <label for="input-birth-day">日</label>
+                                    <input type="number" id="input-birth-day" min="1" max="31" placeholder="1">
+                                </div>
+                                <div class="birth-input-group">
+                                    <label for="input-birth-hour">时</label>
+                                    <input type="number" id="input-birth-hour" min="0" max="23" placeholder="12">
+                                </div>
+                                <label class="birth-input-group">分<input type="number" id="cross-minute" min="0" max="59" placeholder="00"></label>
+                            </div>
+                            <div id="cross-place" class="place"></div>
+                            <button id="btn-cross-cast" class="btn-primary">交叉起卦 · 排命盘</button>
+                        </div>
+                    </div>
+
+                    <!-- 掷筊问杯区 -->
+                    <div id="jiaobei-controls" class="hidden">
+                        <button id="btn-jiaobei" class="btn-primary">掷杯</button>
+                    </div>
+
+                    <!-- 小六壬掐指区 -->
+                    <div id="liuren-controls" class="hidden">
+                        <div id="liuren-sub-tabs">
+                            <button id="liuren-tab-lunar" class="liuren-sub-tab active">农历推算</button>
+                            <button id="liuren-tab-solar" class="liuren-sub-tab">公历推算</button>
+                        </div>
+
+                        <div id="liuren-lunar-controls">
+                            <div class="meihua-input-row">
+                                <div class="meihua-input-group">
+                                    <label for="input-liuren-month">农历月</label>
+                                    <input type="number" id="input-liuren-month" min="1" max="12" placeholder="1-12">
+                                </div>
+                                <div class="meihua-input-group">
+                                    <label for="input-liuren-day">农历日</label>
+                                    <input type="number" id="input-liuren-day" min="1" max="30" placeholder="1-30">
+                                </div>
+                                <div class="meihua-input-group">
+                                    <label for="input-liuren-hour">时辰</label>
+                                    <input type="number" id="input-liuren-hour" min="1" max="12" placeholder="1-12">
+                                </div>
+                            </div>
+                            <button id="btn-liuren-cast" class="btn-primary">掐指推算</button>
+                        </div>
+
+                        <div id="liuren-solar-controls" class="hidden">
+                            <div class="birth-input-row">
+                                <div class="birth-input-group">
+                                    <label for="liuren-sel-year">年</label>
+                                    <select id="liuren-sel-year"></select>
+                                </div>
+                                <div class="birth-input-group">
+                                    <label for="liuren-sel-month">月</label>
+                                    <select id="liuren-sel-month"></select>
+                                </div>
+                                <div class="birth-input-group">
+                                    <label for="liuren-sel-day">日</label>
+                                    <select id="liuren-sel-day"></select>
+                                </div>
+                            </div>
+                            <div class="birth-input-row">
+                                <div class="birth-input-group">
+                                    <label for="liuren-sel-hour">时</label>
+                                    <select id="liuren-sel-hour"></select>
+                                </div>
+                                <div class="birth-input-group">
+                                    <label for="liuren-sel-minute">分</label>
+                                    <select id="liuren-sel-minute"></select>
+                                </div>
+                            </div>
+                            <button id="btn-liuren-solar" class="btn-primary">掐指推算</button>
+                        </div>
+                    </div>
+                    <button id="btn-read" class="link-button" hidden>查看本次解签</button>
+                </div>
+            </div>
+
             <nav id="mode-tabs" aria-label="起卦方式">
-                <button id="tab-tongqian" class="mode-tab active" aria-pressed="true">铜钱掷爻</button>
-                <button id="tab-daily" class="mode-tab">每日一卦</button>
-                <button id="tab-lot" class="mode-tab">灵签</button>
-                <button id="tab-meihua" class="mode-tab">梅花易数</button>
-                <button id="tab-birth" class="mode-tab">生辰八字</button>
-                <button id="tab-name" class="mode-tab">姓名起卦</button>
-                <button id="tab-jiaobei" class="mode-tab">掷筊问杯</button>
-                <button id="tab-liuren" class="mode-tab">小六壬</button>
+                <button id="tab-tongqian" class="mode-tab active" aria-pressed="true"><svg aria-hidden="true"><use href="#art-tongqian"/></svg>铜钱掷爻</button>
+                <button id="tab-daily" class="mode-tab"><svg aria-hidden="true"><use href="#art-daily"/></svg>每日一卦</button>
+                <button id="tab-lot" class="mode-tab"><svg aria-hidden="true"><use href="#art-lot"/></svg>灵签</button>
+                <button id="tab-meihua" class="mode-tab"><svg aria-hidden="true"><use href="#art-meihua"/></svg>梅花易数</button>
+                <button id="tab-birth" class="mode-tab"><svg aria-hidden="true"><use href="#art-birth"/></svg>生辰八字</button>
+                <button id="tab-name" class="mode-tab"><svg aria-hidden="true"><use href="#art-name"/></svg>姓名起卦</button>
+                <button id="tab-jiaobei" class="mode-tab"><svg aria-hidden="true"><use href="#art-jiaobei"/></svg>掷筊问杯</button>
+                <button id="tab-liuren" class="mode-tab"><svg aria-hidden="true"><use href="#art-liuren"/></svg>小六壬</button>
             </nav>
-
-            <div id="ritual">
-                <svg id="compass" viewBox="-160 -160 320 320" aria-hidden="true">
-                    <defs>
-                        <linearGradient id="brass" x2=".65" y2="1">
-                            <stop stop-color="#fff3c9"/><stop offset=".64" stop-color="#e6b978"/><stop offset="1" stop-color="#c08e4e"/>
-                        </linearGradient>
-                        <g id="marks" stroke="currentColor">
-                            <path d="M0 -144v10M0 -130v3"/>
-                            <path id="ticks" d="M0 -142v4" transform="rotate(5)"/>
-                            <use href="#ticks" transform="rotate(5)"/><use href="#ticks" transform="rotate(10)"/>
-                            <use href="#ticks" transform="rotate(15)"/><use href="#ticks" transform="rotate(20)"/>
-                            <use href="#ticks" transform="rotate(25)"/><use href="#ticks" transform="rotate(30)"/>
-                            <use href="#ticks" transform="rotate(35)"/>
-                        </g>
-                    </defs>
-                    <g fill="none" stroke="currentColor">
-                        <circle r="151" opacity=".42"/><circle r="145"/><circle r="132" opacity=".64"/>
-                        <circle r="78"/><circle r="72" opacity=".6"/>
-                    </g>
-                    <g transform="rotate(0)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
-                    <g transform="rotate(45)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
-                    <g transform="rotate(90)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
-                    <g transform="rotate(135)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
-                    <g transform="rotate(180)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
-                    <g transform="rotate(225)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
-                    <g transform="rotate(270)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h18v-7h-18Zm26 0h18v-7h-18Z"/><path fill="url(#brass)" d="M-22 -117h44v-7h-44Z"/></g>
-                    <g transform="rotate(315)"><use href="#marks"/><path fill="url(#brass)" d="M-22 -93h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -105h44v-7h-44Z"/><path fill="url(#brass)" d="M-22 -117h18v-7h-18Zm26 0h18v-7h-18Z"/></g>
-                    <g transform="rotate(30)">
-                        <circle r="60" fill="#132f33" stroke="currentColor" stroke-width="1.5"/>
-                        <path fill="url(#brass)" d="M0 -60a60 60 0 0 0 0 120a30 30 0 0 0 0 -60a30 30 0 0 1 0 -60"/>
-                        <circle cy="-30" r="8.5" fill="url(#brass)"/><circle cy="30" r="8.5" fill="#132f33"/>
-                    </g>
-                </svg>
-                <div id="gua-display" aria-hidden="true"></div>
-                <h2 id="prompt">静心凝神，掷爻问天</h2>
-                <p id="hint">默念一件事，三枚铜钱连掷六次，得一卦。</p>
-            </div>
-            <div id="messages" role="status"></div>
-            <div id="daily-controls" class="hidden">
-                <button id="btn-daily-cast" class="btn-primary">查看今日一卦</button>
-            </div>
-            <div id="lot-controls" class="hidden">
-                <button id="btn-lot-cast" class="btn-primary">抽一支签</button>
-            </div>
-            <div id="birthday-controls" class="hidden">
-                <div class="calendar-switch">
-                    <label><input name="calendar" type="radio" value="solar" checked> 公历</label>
-                    <label><input name="calendar" type="radio" value="lunar"> 农历</label>
-                    <label id="leap-choice" hidden><input id="birth-leap" type="checkbox"> 闰月</label>
-                </div>
-                <div class="birth-input-row">
-                    <label class="birth-input-group">年<input id="birth-year" type="number" min="1900" max="2100" placeholder="1990"></label>
-                    <label class="birth-input-group">月<input id="birth-month" type="number" min="1" max="12" placeholder="1"></label>
-                    <label class="birth-input-group">日<input id="birth-day" type="number" min="1" max="31" placeholder="1"></label>
-                    <label class="birth-input-group">时<input id="birth-hour" type="number" min="0" max="23" placeholder="0–23"></label>
-                    <label class="birth-input-group">分<input type="number" id="birth-minute" min="0" max="59" placeholder="00"></label>
-                </div>
-                <div id="birth-place" class="place"></div>
-                <button id="btn-birth-cast" class="btn-primary">生辰起卦 · 排命盘</button>
-            </div>
-
-            <!-- 铜钱操作区 -->
-            <div id="controls">
-                <button id="btn-cast" class="btn-primary">掷爻起卦</button>
-            </div>
-
-            <!-- 梅花操作区 -->
-            <div id="meihua-controls" class="hidden">
-                <div class="meihua-input-row">
-                    <div class="meihua-input-group">
-                        <label for="input-num1">上卦数</label>
-                        <input type="number" id="input-num1" min="1" max="9999" placeholder="1-9999">
-                    </div>
-                    <div class="meihua-input-group">
-                        <label for="input-num2">下卦数</label>
-                        <input type="number" id="input-num2" min="1" max="9999" placeholder="1-9999">
-                    </div>
-                    <div class="meihua-input-group">
-                        <label for="input-num3">动爻数</label>
-                        <input type="number" id="input-num3" min="1" max="9999" placeholder="1-9999">
-                    </div>
-                </div>
-                <div class="meihua-btn-row">
-                    <button id="btn-meihua-random" class="btn-aux">随机起卦</button>
-                    <button id="btn-meihua-time" class="btn-aux">按现在起卦</button>
-                </div>
-                <button id="btn-meihua-cast" class="btn-primary">起卦</button>
-            </div>
-
-            <!-- 姓名起卦区 -->
-            <div id="name-controls" class="hidden">
-                <div class="name-input-row">
-                    <input type="text" id="input-name" aria-label="姓名" autocomplete="off" placeholder="请输入姓名（如：诸葛亮）" maxlength="10">
-                </div>
-                <button id="btn-name-cast" class="btn-primary">起卦</button>
-                <button aria-expanded="false" aria-controls="birth-controls" id="btn-toggle-cross" class="btn-aux">交叉分析</button>
-                <div id="birth-controls" class="hidden">
-                    <div class="birth-input-row">
-                        <div class="birth-input-group">
-                            <label for="input-birth-year">年</label>
-                            <input type="number" id="input-birth-year" min="1900" max="2100" placeholder="1990">
-                        </div>
-                        <div class="birth-input-group">
-                            <label for="input-birth-month">月</label>
-                            <input type="number" id="input-birth-month" min="1" max="12" placeholder="1">
-                        </div>
-                        <div class="birth-input-group">
-                            <label for="input-birth-day">日</label>
-                            <input type="number" id="input-birth-day" min="1" max="31" placeholder="1">
-                        </div>
-                        <div class="birth-input-group">
-                            <label for="input-birth-hour">时</label>
-                            <input type="number" id="input-birth-hour" min="0" max="23" placeholder="12">
-                        </div>
-                        <label class="birth-input-group">分<input type="number" id="cross-minute" min="0" max="59" placeholder="00"></label>
-                    </div>
-                    <div id="cross-place" class="place"></div>
-                    <button id="btn-cross-cast" class="btn-primary">交叉起卦 · 排命盘</button>
-                </div>
-            </div>
-
-            <!-- 掷筊问杯区 -->
-            <div id="jiaobei-controls" class="hidden">
-                <button id="btn-jiaobei" class="btn-primary">掷杯</button>
-            </div>
-
-            <!-- 小六壬掐指区 -->
-            <div id="liuren-controls" class="hidden">
-                <div id="liuren-sub-tabs">
-                    <button id="liuren-tab-lunar" class="liuren-sub-tab active">农历推算</button>
-                    <button id="liuren-tab-solar" class="liuren-sub-tab">公历推算</button>
-                </div>
-
-                <div id="liuren-lunar-controls">
-                    <div class="meihua-input-row">
-                        <div class="meihua-input-group">
-                            <label for="input-liuren-month">农历月</label>
-                            <input type="number" id="input-liuren-month" min="1" max="12" placeholder="1-12">
-                        </div>
-                        <div class="meihua-input-group">
-                            <label for="input-liuren-day">农历日</label>
-                            <input type="number" id="input-liuren-day" min="1" max="30" placeholder="1-30">
-                        </div>
-                        <div class="meihua-input-group">
-                            <label for="input-liuren-hour">时辰</label>
-                            <input type="number" id="input-liuren-hour" min="1" max="12" placeholder="1-12">
-                        </div>
-                    </div>
-                    <button id="btn-liuren-cast" class="btn-primary">掐指推算</button>
-                </div>
-
-                <div id="liuren-solar-controls" class="hidden">
-                    <div class="birth-input-row">
-                        <div class="birth-input-group">
-                            <label for="liuren-sel-year">年</label>
-                            <select id="liuren-sel-year"></select>
-                        </div>
-                        <div class="birth-input-group">
-                            <label for="liuren-sel-month">月</label>
-                            <select id="liuren-sel-month"></select>
-                        </div>
-                        <div class="birth-input-group">
-                            <label for="liuren-sel-day">日</label>
-                            <select id="liuren-sel-day"></select>
-                        </div>
-                    </div>
-                    <div class="birth-input-row">
-                        <div class="birth-input-group">
-                            <label for="liuren-sel-hour">时</label>
-                            <select id="liuren-sel-hour"></select>
-                        </div>
-                        <div class="birth-input-group">
-                            <label for="liuren-sel-minute">分</label>
-                            <select id="liuren-sel-minute"></select>
-                        </div>
-                    </div>
-                    <button id="btn-liuren-solar" class="btn-primary">掐指推算</button>
-                </div>
-            </div>
 
             <!-- 结果区 -->
             <section id="result" class="hidden" tabindex="-1" aria-labelledby="gua-name">
@@ -236,10 +353,13 @@
             </section>
         </main>
 
+        <button id="btn-top" class="link-button" aria-label="返回起卦区" title="返回起卦区" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 15l7-7 7 7m-7-7v13"/></svg>
+        </button>
         <footer>
             <span id="offline-status" role="status"></span>
             <span>仅供娱乐，请勿据此作出人生决策</span>
-            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.10.0 · 源码</a>
+            <a href="https://github.com/luyi14-bits/AskTheOracle" target="_blank" rel="noopener noreferrer">天问 A 0.11.0 · 源码</a>
         </footer>
     </div>
     <dialog id="journal" aria-labelledby="journal-title">
@@ -274,8 +394,8 @@
     <script src="js/gua-data.js"></script>
     <script src="js/plain-data.js"></script>
     <script src="js/stroke-data.js"></script>
-    <script src="js/animation.js"></script>
+    <script src="ui/dial.js"></script>
     <script src="js/journal.js"></script>
-    <script src="js/app.js"></script>
+    <script src="ui/app.js"></script>
 </body>
 </html>

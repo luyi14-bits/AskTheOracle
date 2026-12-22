@@ -213,7 +213,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
             status.textContent = '正在更新离线资源，请稍候…';
             navigator.serviceWorker.addEventListener('controllerchange', ready, {once: true});
             if (window.caches) caches.keys().then(names => {
-                if (names.includes('asktheoracle:' + new URL('./', location.href).href + ':A0.10.0')) ready();
+                if (names.includes('asktheoracle:' + new URL('./', location.href).href + ':A0.11.0')) ready();
             }).catch(() => {});
         }
     }, {once: true});

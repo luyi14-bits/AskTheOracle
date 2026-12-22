@@ -6,105 +6,39 @@
  */
 
 const Animation = {
-    drawGua(container, yao) {
-        const el = document.createElement('div');
-        el.className = 'yao';
-
-        if (yao.type === 'yang') {
-            el.classList.add('yao-yang');
-            el.textContent = '━━━';
-        } else {
-            el.classList.add('yao-yin');
-            el.textContent = '╌ ╌';
-        }
-
+    drawGua(container, yao, animate = false) {
+        const line = document.createElement('div');
+        line.className = yao.type === 'yang' ? 'yao yao-yang' : 'yao yao-yin';
+        if (animate) line.classList.add('coin-flip');
         if (yao.changing) {
-            el.classList.add('yao-changing');
             const mark = document.createElement('span');
             mark.className = 'yao-changing-mark';
             mark.textContent = yao.type === 'yang' ? '●' : '×';
-            el.appendChild(mark);
+            line.append(mark);
         }
-
-        const existingYaos = container.querySelectorAll('.yao, .coin-flip');
-        if (existingYaos.length === 0) {
-            container.appendChild(el);
-        } else {
-            container.insertBefore(el, existingYaos[0]);
-        }
-
-        requestAnimationFrame(() => {
-            el.classList.add('yao-visible');
-        });
+        container.prepend(line);
     },
 
     animateCoinFlip(container, yao) {
-        const el = document.createElement('div');
-        el.className = 'yao coin-flip';
-        if (yao.changing) el.classList.add('coin-changing');
-
-        const icon = document.createElement('span');
-        icon.className = 'coin-icon';
-        icon.textContent = yao.type === 'yang' ? '🟡' : '⚪';
-        el.appendChild(icon);
-
-        const text = document.createElement('span');
-        text.className = 'coin-text';
-        text.textContent = yao.type === 'yang' ? '━━━' : '╌ ╌';
-        el.appendChild(text);
-
-        if (yao.changing) {
-            el.classList.add('yao-changing');
-            const mark = document.createElement('span');
-            mark.className = 'yao-changing-mark';
-            mark.textContent = yao.type === 'yang' ? '●' : '×';
-            el.appendChild(mark);
-        }
-
-        const existingYaos = container.querySelectorAll('.yao, .coin-flip');
-        if (existingYaos.length === 0) {
-            container.appendChild(el);
-        } else {
-            container.insertBefore(el, existingYaos[0]);
-        }
+        this.drawGua(container, yao, true);
     },
 
     animateJiaobei(container, result) {
-        const el = document.createElement('div');
-        el.className = 'jiaobei-result';
-
-        const cup1 = document.createElement('div');
-        cup1.className = 'jiaobei-cup jiaobei-cup-1';
-        const cup2 = document.createElement('div');
-        cup2.className = 'jiaobei-cup jiaobei-cup-2';
-
-        if (result.type === 'shengbei') {
-            el.classList.add('jiaobei-shengbei');
-            cup1.textContent = '◠';
-            cup2.textContent = '◡';
-        } else if (result.type === 'xiaobei') {
-            el.classList.add('jiaobei-xiaobei');
-            cup1.textContent = '◡';
-            cup2.textContent = '◡';
-        } else {
-            el.classList.add('jiaobei-yinbei');
-            cup1.textContent = '◠';
-            cup2.textContent = '◠';
+        const pair = document.createElement('div');
+        pair.className = 'jiaobei-result jiaobei-' + result.type;
+        for (let i = 0; i < 2; i++) {
+            const cup = document.createElement('span');
+            cup.className = 'jiaobei-cup';
+            if (result.type === 'xiaobei' || (result.type === 'shengbei' && i === 1)) {
+                cup.classList.add('face-up');
+            }
+            pair.append(cup);
         }
-
-        el.appendChild(cup1);
-        el.appendChild(cup2);
-
         const label = document.createElement('div');
         label.className = 'jiaobei-label';
         label.textContent = result.label;
-        el.appendChild(label);
-
-        container.appendChild(el);
-
-        requestAnimationFrame(() => {
-            el.classList.add('jiaobei-visible');
-        });
+        pair.append(label);
+        container.append(pair);
     },
 
     animateLiuren(container, liurenResult) {

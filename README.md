@@ -2,17 +2,25 @@
 
 一款用浏览器就能玩的中文起卦小工具。选一种方式，查看卦象、爻辞和白话解读。所有计算都在设备上完成，无需账户、API 密钥或后端。
 
-**[在线体验](https://luyi14-bits.github.io/AskTheOracle/)** · [下载 A 0.10.0 离线版](https://github.com/luyi14-bits/AskTheOracle/releases/download/vA.0.10.0/AskTheOracle-A0.10.0-Offline.zip) · [更新记录](CHANGELOG.md)
+**[在线体验](https://luyi14-bits.github.io/AskTheOracle/)** · [下载 A 0.11.0 离线版](https://github.com/luyi14-bits/AskTheOracle/releases/download/vA.0.11.0/AskTheOracle-A0.11.0-Offline.zip) · [更新记录](CHANGELOG.md)
 
-![天问 A 0.9.0 首页，山水背景与八卦盘](docs/home-A0.9.0.png)
+![天问 A 0.11.0 桌面首页，青金山水与铜钱星盘](docs/home-A0.11.0.png)
 
 > 天问仅供娱乐和传统文化体验。卦签和姓名评分不具备预测能力，请勿据此作出医疗、财务或其他重要决定。
 
 ## 开始使用
 
-- **电脑离线使用**　下载 ZIP，完整解压后双击 `index.html`。请保留同目录中的脚本、样式、图标和插画。校验文件在[发布页](https://github.com/luyi14-bits/AskTheOracle/releases/tag/vA.0.10.0)。
+- **电脑离线使用**　下载 ZIP，完整解压后双击 `index.html`。请保留同目录中的脚本、样式、图标和插画。校验文件在[发布页](https://github.com/luyi14-bits/AskTheOracle/releases/tag/vA.0.11.0)。
 - **手机离线使用**　用浏览器打开[在线版](https://luyi14-bits.github.io/AskTheOracle/)，首次保持联网，等待资源加载完成，再从浏览器菜单添加到主屏幕。可在飞行模式下重开确认。隐私浏览和清理网站数据可能移除离线缓存。
 - **已有旧版**　联网重新打开，若仍显示旧界面，请关闭该站点的其他标签页后再刷新。收藏只存在当前浏览器的站点存储中，清除站点数据会移除它们。
+
+## 首页与阅读
+
+首页显示设备所在地的公历日期、对应的农历年月日和时辰，计算日期时不需要定位。点右上角的扬声器可开关本页的掷爻音效。系统开启减少动态效果时，页面会跳过掷爻动画和相关音效。
+
+从星盘下方的八个图标切换玩法。手机上分两行显示，宽屏会将命盘输入区放在星盘右侧。解签较长时，可点右边的向上箭头回到盘面，或点“查看本次解签”回到原来的结果。
+
+[手机首页预览](docs/mobile-A0.11.0.png) · [天问 A 0.11.0 验收记录](reports/acceptance-A0.11.0.md)
 
 ## 八种入口
 
@@ -49,7 +57,7 @@
 
 | 出生地与校时 | 八字命盘示例 | 分项解签示例 |
 | --- | --- | --- |
-| ![出生时间和地点](docs/birth-A0.10.0.png) | ![四柱及日主](docs/chart-A0.10.0.png) | ![山水蒙分项解读](docs/reading-A0.10.0.png) |
+| ![出生时间和地点](docs/birth-A0.11.0.png) | ![四柱及日主](docs/chart-A0.11.0.png) | ![山水蒙分项解读](docs/reading-A0.11.0.png) |
 
 ## 收藏和隐私
 
@@ -76,8 +84,10 @@ node --test tests/*.mjs
 
 `CHROMIUM_PATH` 可以指定兼容的浏览器可执行文件。`ORACLE_URL` 可以让界面测试直接验收部署地址或解压后的 `index.html`。离线缓存测试使用独立本地服务器。更新资源时同步修改 `sw.js` 中的版本和预缓存清单。
 
-[验收记录](reports/acceptance-A0.10.0.md) · [历史版本](versions/) · [贡献指南](CONTRIBUTING.md)
+[验收记录](reports/acceptance-A0.11.0.md) · [历史版本](versions/) · [贡献指南](CONTRIBUTING.md)
 
 项目沿用 [GNU AGPL v3 或后续版本](LICENSE)，[完整许可文本](COPYING)随源码和离线版提供。
 
 节气与干支换算采用 [6tail/lunar-javascript 1.7.9](https://github.com/6tail/lunar-javascript)，[MIT 许可](vendor/lunar-1.7.9/LICENSE)与原始脚本一并保存在本地。运行中无需加载第三方 CDN。
+
+横竖屏两幅山水背景由图像生成工具为本项目创作。站内标题使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 与 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 的本地 WOFF2 字体子集，仅打包界面所需字形。两份字体分别保留 [Ma Shan Zheng 许可](vendor/type/Ma-OFL.txt) 和 [Noto Serif SC 许可](vendor/type/Noto-OFL.txt)，均为 SIL OFL 1.1。

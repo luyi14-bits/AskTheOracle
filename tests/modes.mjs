@@ -40,7 +40,7 @@ function scenario(title, run, width = 360) {
                 }
             });
             page.setDefaultTimeout(5000);
-            await page.goto(url);
+            await page.goto(url, {timeout: process.env.ORACLE_URL ? 20000 : 5000});
             try {
                 await run(page);
             } catch (error) {
@@ -374,4 +374,87 @@ scenario('小屏键盘起卦、无动画偏好和农历闰月校验', async page
     await page.fill('#birth-day', '29');
     await page.locator('#birth-day').press('Enter');
     assert.match((await result(page)).text, /闰6月29日.*子时/);
+}, 320);
+
+scenario('横竖屏插画、两套本地字体和八种入口在不同屏宽可用', async page => {
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 700], [1440, 900]]) {
+        await page.setViewportSize({width, height});
+        const ui = await page.evaluate(async () => {
+            const sky = getComputedStyle(document.body, '::before').backgroundImage;
+            const image = new Image();
+            image.src = sky.match(/url\("([^"]+)"\)/)[1];
+            await Promise.all([image.decode(), document.querySelector('.coin-art').decode(), document.fonts.ready]);
+            const tabs = [...document.querySelectorAll('.mode-tab')];
+            return {
+                photo: new URL(image.src).pathname.split('/').pop(),
+                fonts: [...document.fonts].filter(f => f.status === 'loaded').length,
+                count: tabs.filter(t => t.querySelector('use').getBBox().width > 0 &&
+                    t.getBoundingClientRect().height >= 44).length,
+                overflow: document.documentElement.scrollWidth - innerWidth,
+                end: document.querySelector('#mode-tabs').getBoundingClientRect().bottom
+            };
+        });
+        assert.equal(ui.photo, width / height <= 9 / 8 ? 'night-portrait.webp' : 'night.webp');
+        assert.equal(ui.count, 8);
+        assert.equal(ui.fonts, 2);
+        assert.equal(ui.overflow, 0);
+        assert.ok(ui.end <= height + 1, JSON.stringify({width, height, ui}));
+    }
+    for (const width of [320, 1280]) {
+        await page.setViewportSize({width, height: 800});
+        for (const mode of ['lot', 'daily', 'jiaobei', 'liuren', 'meihua', 'birth', 'name', 'tongqian']) {
+            await page.click('#tab-' + mode);
+            assert.equal(await page.locator('.mode-tab[aria-pressed=true]').count(), 1);
+            assert.equal(await page.locator('#dial-art').getAttribute('href'), '#art-' + mode);
+            assert.equal(await page.locator('.coin-art').isVisible(), mode === 'tongqian');
+            assert.equal(await page.locator('.mode-art').isVisible(), mode !== 'tongqian');
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, mode);
+            assert.equal(await page.evaluate(() => window.scrollY), 0, mode);
+        }
+    }
+}, 390);
+
+scenario('农历日期、音效开关、返回盘面和再次阅读', async page => {
+    await page.clock.setFixedTime(new Date(2024, 1, 10, 13, 30));
+    await page.click('#tab-tongqian');
+    assert.equal(await page.locator('#lunar-today').innerText(), '甲辰年 正月初一 未时');
+    await page.click('#btn-sound');
+    assert.equal(await page.locator('#btn-sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.evaluate(() => ensureAudio()), null);
+    await page.click('#btn-cast');
+    await page.waitForSelector('#gua-display .coin-flip');
+    assert.equal(await page.locator('.coin-art').isVisible(), false);
+    const reading = await result(page);
+    await page.click('#btn-top');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'prompt');
+    await page.click('#btn-sound');
+    assert.equal(await page.locator('#btn-sound').getAttribute('aria-pressed'), 'true');
+    await page.click('#btn-read');
+    assert.equal((await result(page)).name, reading.name);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'result');
+    await reset(page);
+    assert.equal(await page.locator('#btn-read').isVisible(), false);
+    assert.equal(await page.locator('.coin-art').isVisible(), true);
+});
+
+scenario('小屏六次杯象和动爻都留在盘心范围内', async page => {
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    for (const [mode, action, target] of [['jiaobei', 'btn-jiaobei', '.jiaobei-result'], ['tongqian', 'btn-cast', '.yao']]) {
+        await page.click('#tab-' + mode);
+        await page.click('#' + action);
+        await result(page);
+        await page.click('#btn-top');
+        const items = page.locator('#gua-display ' + target);
+        assert.equal(await items.count(), 6);
+        assert.ok(await items.evaluateAll(list => {
+            const dial = document.querySelector('.dial').getBoundingClientRect();
+            const center = [dial.x + dial.width / 2, dial.y + dial.height / 2];
+            return list.every(el => [el, ...el.children].every(part => {
+                const r = part.getBoundingClientRect();
+                return [r.left, r.right].every(x => [r.top, r.bottom].every(y =>
+                    Math.hypot(x - center[0], y - center[1]) <= dial.width * .26));
+            }));
+        }), mode);
+    }
 }, 320);

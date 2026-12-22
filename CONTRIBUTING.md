@@ -23,16 +23,24 @@ python -m http.server 8080
 
 - Plain JavaScript (ES5+), no transpilation
 - Chinese comments are fine
-- Follow existing patterns in `js/app.js`
+- Follow existing patterns in `ui/app.js`
 
 ## Project Architecture
 
 ```
+ui/
+├── app.js           # Mode routing, casting and result rendering
+├── dial.js          # Lines, cups and the six-position dial
+├── base.css         # Shared layouts
+├── ritual.css       # Stage, responsive controls and navigation
+└── reading.css      # Readings, charts and journal
 js/
-├── gua-data.js      # 64 hexagram data (GUA_DATA array + GUA_BY_BINARY index)
-├── stroke-data.js   # Chinese character stroke lookup
-├── app.js           # Main logic (modes, casting, rendering)
-└── animation.js     # CSS animation helpers
+├── gua-data.js      # 64 hexagrams
+├── stroke-data.js   # Character stroke lookup
+├── plain-data.js    # Chinese readings
+├── interpretation.js # Reading sections and focus
+├── bazi.js          # Birth chart and local time
+└── journal.js       # Private local journal and PNG export
 ```
 
 ## License

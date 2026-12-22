@@ -167,11 +167,11 @@ function castOnce() {
 function castJiaoBei() {
     var r = Math.random();
     if (r < 0.5) {
-        return { type: 'shengbei', label: '圣杯 ✅', yao: { type: 'yang', changing: false, value: 1 } };
+        return { type: 'shengbei', label: '圣杯', yao: { type: 'yang', changing: false, value: 1 } };
     } else if (r < 0.75) {
-        return { type: 'xiaobei', label: '笑杯 ⚠️', yao: { type: 'yin', changing: false, value: 0 } };
+        return { type: 'xiaobei', label: '笑杯', yao: { type: 'yin', changing: false, value: 0 } };
     } else {
-        return { type: 'yinbei', label: '阴杯 ❌', yao: { type: 'yang', changing: true, value: 1 } };
+        return { type: 'yinbei', label: '阴杯', yao: { type: 'yang', changing: true, value: 1 } };
     }
 }
 
@@ -271,6 +271,7 @@ function getYaoLabel(index, type) {
 
 var audioCtx = null;
 function ensureAudio() {
+    if (elById('btn-sound').getAttribute('aria-pressed') === 'false') return null;
     if (!audioCtx) {
         try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { console.warn('[audio] AudioContext not available:', e); }
     }
@@ -316,11 +317,11 @@ const readings = new Map();
 const elById = id => document.getElementById(id);
 const symbols = '子丑寅卯辰巳午未申酉戌亥';
 const modeInfo = {
-    tongqian: ['controls', '静心凝神，掷爻问天', '默念一件事，三枚铜钱连掷六次，得一卦。'],
-    daily: ['daily-controls', '一日一卦', '按本地日期取卦，今天再次打开，仍是同一卦。'],
-    lot: ['lot-controls', '心有所问，抽签一支', '每支签对应一卦，六十四签中随机抽取。'],
+    tongqian: ['controls', '铜钱掷爻', '默念所问之事，三枚铜钱连掷六次成卦。'],
+    daily: ['daily-controls', '每日一卦', '依当地日期取卦，今日重看仍是同一卦。'],
+    lot: ['lot-controls', '灵签', '心有所问，从六十四支签中抽取一支。'],
     meihua: ['meihua-controls', '梅花易数', '输入三个 1 到 9999 之间的整数，也可按时间起卦。'],
-    birth: ['birthday-controls', '生辰起卦 · 八字命盘', '按出生地的钟表时间填写，小时用 0 到 23，分钟留空按整点。'],
+    birth: ['birthday-controls', '生辰八字', '填写出生地当时的日期与时间，按 24 小时制输入，分钟留空按整点。'],
     name: ['name-controls', '姓名起卦', '输入中文姓名看笔画与五格。选择交叉分析，可加入公历生辰和八字命盘。'],
     jiaobei: ['jiaobei-controls', '掷筊问杯', '连掷六次，从初爻到上爻，记录每一次杯象。'],
     liuren: ['liuren-controls', '掐指小六壬', '按月、日、时三步推算。农历时辰编号从子时 1 到亥时 12。']
@@ -334,11 +335,23 @@ function readingKey() {
     return currentMode;
 }
 
+function formatAlmanac({lunarYear, lunarMonth, lunarDay, isLeap}, hour) {
+    const stem = '甲乙丙丁戊己庚辛壬癸'[(lunarYear - 4) % 10];
+    const branch = symbols[(lunarYear - 4) % 12];
+    const month = ['正','二','三','四','五','六','七','八','九','十','冬','腊'][lunarMonth - 1];
+    const day = lunarDay === 20 ? '二十' : lunarDay === 30 ? '三十' :
+        '初十廿'[Math.floor((lunarDay - 1) / 10)] + '一二三四五六七八九十'[(lunarDay - 1) % 10];
+    return stem + branch + '年 ' + (isLeap ? '闰' : '') + month + '月' + day +
+        ' ' + symbols[LunarCalendar.hourToShift(hour) - 1] + '时';
+}
+
 function refreshDate() {
     const now = new Date();
     elById('today').textContent = now.toLocaleDateString('zh-CN', {
         year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
     });
+    const lunar = LunarCalendar.solarToLunar(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    elById('lunar-today').textContent = lunar ? formatAlmanac(lunar, now.getHours()) : '';
     const daily = readings.get('daily');
     if (daily && daily.castDate !== Journal.day(now)) {
         readings.delete('daily');
@@ -352,6 +365,7 @@ function clearStage() {
     display.replaceChildren();
     display.className = '';
     elById('result').classList.add('hidden');
+    elById('btn-read').hidden = elById('btn-top').hidden = true;
     for (const id of ['gua-name', 'gua-symbol', 'gua-interpretation', 'save-status', 'messages']) {
         elById(id).replaceChildren();
     }
@@ -405,10 +419,19 @@ function showReading(key, result, restore = false) {
     if (key === 'daily') elById('hint').textContent = result.castDate + ' · 一日一卦';
     if (key === 'lot') elById('hint').textContent = result.benGua.judgement;
     section.classList.remove('hidden');
-    if (!restore) {
-        section.focus({ preventScroll: true });
-        section.scrollIntoView({ block: 'start' });
-    }
+    elById('btn-read').hidden = false;
+    if (!restore) openReading();
+}
+
+function openReading() {
+    const section = elById('result');
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: 'start' });
+}
+
+function returnToDial() {
+    elById('prompt').focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
 }
 
 function restoreReading() {
@@ -429,6 +452,8 @@ function switchMode(mode) {
         elById(controls).classList.toggle('hidden', mode !== id);
     }
     elById('app').dataset.mode = mode;
+    elById('app').classList.toggle('form-mode', ['birth', 'meihua', 'name', 'liuren'].includes(mode));
+    elById('dial-art').setAttribute('href', '#art-' + mode);
     elById('liuren-tab-lunar').setAttribute('aria-pressed', String(currentLiurenSubMode === 'lunar'));
     elById('liuren-tab-solar').setAttribute('aria-pressed', String(currentLiurenSubMode === 'solar'));
     elById('btn-cast').disabled = elById('btn-jiaobei').disabled = false;
@@ -592,9 +617,25 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('pageshow', refreshDate);
     setInterval(refreshDate, 60000);
     for (const key of Object.keys(modeInfo)) {
-        elById('tab-' + key).addEventListener('click', () => switchMode(key));
+        elById('tab-' + key).addEventListener('click', () => {
+            switchMode(key);
+            returnToDial();
+        });
     }
     const onClick = (id, fn) => elById(id).addEventListener('click', fn);
+    onClick('btn-sound', event => {
+        const button = event.currentTarget;
+        const enabled = button.getAttribute('aria-pressed') === 'false';
+        button.setAttribute('aria-pressed', String(enabled));
+        button.title = enabled ? '关闭掷爻音效' : '打开掷爻音效';
+    });
+    onClick('btn-read', openReading);
+    onClick('btn-top', returnToDial);
+    const topButton = elById('btn-top');
+    const reading = elById('result');
+    window.addEventListener('scroll', () => {
+        topButton.hidden = !visibleReading || reading.getBoundingClientRect().top > 32;
+    }, { passive: true });
     onClick('btn-cast', event => animatedCast('tongqian', event.currentTarget));
     onClick('btn-jiaobei', event => animatedCast('jiaobei', event.currentTarget));
     onClick('btn-daily-cast', () => {

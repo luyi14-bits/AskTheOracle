@@ -4,12 +4,13 @@
 
 const scope = self.registration.scope;
 const prefix = 'asktheoracle:' + scope + ':';
-const cacheName = prefix + 'A0.10.0';
+const cacheName = prefix + 'A0.11.0';
 const home = new URL('index.html', scope).href;
 const files = new Set([
-  'css/style.css', 'css/edition.css', 'art/oracle.svg',
+  'ui/base.css', 'ui/ritual.css', 'art/coins.svg', 'art/night.webp', 'art/night-portrait.webp',
+  'ui/reading.css', 'vendor/type/ma.woff2', 'vendor/type/noto.woff2',
   'js/gua-data.js', 'js/plain-data.js', 'js/stroke-data.js',
-  'js/animation.js', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'js/app.js',
+  'ui/dial.js', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'ui/app.js',
   'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'
 ].map(path => new URL(path, scope).href));
 

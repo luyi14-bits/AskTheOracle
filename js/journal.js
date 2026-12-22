@@ -160,7 +160,7 @@ const Journal = (() => {
         write('天 问   /   ' + labels[mode], 32, gold, 'center', true);
         y += 18;
         write(data.title, 46, '#fff1d1', 'center', true);
-        write(row.date, 24, '#b6cfcb', 'center');
+        write(row.date, 24, '#b9cfdf', 'center');
         y += 30;
         write(data.quote, 30, '#f3e9d5', 'left', true);
         for (const [label, body] of Readings.exportSections(data)) {
@@ -173,8 +173,8 @@ const Journal = (() => {
         canvas.height = y + 58;
         canvas.width = width;
         const gradient = ctx.createLinearGradient(0, 0, width, canvas.height);
-        gradient.addColorStop(0, '#203d40');
-        gradient.addColorStop(1, '#101c20');
+        gradient.addColorStop(0, '#173651');
+        gradient.addColorStop(1, '#071421');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, width, canvas.height);
         ctx.strokeStyle = '#b79863';

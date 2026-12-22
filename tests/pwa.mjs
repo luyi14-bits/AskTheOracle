@@ -11,9 +11,10 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const root = new URL('../', import.meta.url)
 const prefix = '/AskTheOracle/'
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-    '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
-const files = ['index.html', 'css/style.css', 'css/edition.css', 'js/app.js', 'js/animation.js',
-    'js/stroke-data.js', 'js/plain-data.js', 'js/gua-data.js', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'art/oracle.svg',
+    '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
+const files = ['index.html', 'ui/base.css', 'ui/ritual.css', 'ui/app.js', 'ui/dial.js',
+    'js/stroke-data.js', 'js/plain-data.js', 'js/gua-data.js', 'js/journal.js', 'js/bazi.js', 'js/interpretation.js', 'vendor/lunar-1.7.9/lunar.js', 'art/coins.svg', 'art/night.webp', 'art/night-portrait.webp',
+  'ui/reading.css', 'vendor/type/ma.woff2', 'vendor/type/noto.woff2',
     'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.json']
 const site = new Map()
 for (const file of [...files, 'sw.js']) site.set(file, await readFile(new URL(file, root)))

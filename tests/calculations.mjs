@@ -7,8 +7,8 @@ import vm from 'node:vm';
 
 // Load the same classic scripts as index.html without starting the interface.
 const oracle = vm.createContext({ document: { addEventListener() {} } });
-for (const file of ['gua-data', 'stroke-data', 'app']) {
-    vm.runInContext(readFileSync(new URL('../js/' + file + '.js', import.meta.url), 'utf8'),
+for (const file of ['js/gua-data', 'js/stroke-data', 'ui/app']) {
+    vm.runInContext(readFileSync(new URL('../' + file + '.js', import.meta.url), 'utf8'),
         oracle, { filename: file + '.js' });
 }
 const guas = vm.runInContext('GUA_DATA', oracle);
